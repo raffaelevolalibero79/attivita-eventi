@@ -46,7 +46,7 @@ await step('avvio: calendario del mese corrente, sezioni chiuse', async () => {
   assert.equal(await page.locator('.cal-cell').count(), 42);
   assert.equal(await page.locator('details.sec[open]').count(), 0);
   assert.equal(await page.locator('details.sec').count(), 7);
-  assert.deepEqual(await page.locator('details.sec > summary').allInnerTexts().then((a) => a.map((t) => t.replace(/\s*\d+\s*$/, '').replace(/\s+/g, ' ').trim())), ['📅 Prossimi eventi', '❔ Da valutare', '🏛️ Da vedere', '🍽️ Mangiare', '📍 Eventi', '🚫 Non mi interessa', '🧳 Viaggi']);
+  assert.deepEqual(await page.locator('details.sec > summary').allInnerTexts().then((a) => a.map((t) => t.replace(/\s*\d+\s*$/, '').replace(/\s+/g, ' ').trim())), ['📅 Prossimi eventi', '❔ Da valutare', '🎯 Attività', '🏛️ Da vedere', '🍽️ Mangiare', '🚫 Non mi interessa', '🧳 Viaggi']);
   assert.doesNotMatch(await page.locator('#sections').innerText(), /Statistiche/);
   assert.equal((await page.locator('header.top h1').innerText()).trim(), 'Attività ed eventi');      // niente numero di versione nel titolo
   assert.equal(await page.locator('#ver').count(), 0);
@@ -177,18 +177,18 @@ await step('luogo a mano, sezioni a tendina e filtri', async () => {
   await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
   await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Osteria Al Ponte' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
   await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
-  // luogo di tipo "attività": da valutare → ⭐ → "Prossimi eventi" (non in Luoghi, non in Da vedere/Mangiare)
+  // luogo di tipo "attività": da valutare → ⭐ → SOLO nel riquadro "Attività" (non in Prossimi eventi, non in Da vedere/Mangiare)
   await addMenu('Nuovo luogo a mano');
   await page.getByLabel('Nome *').fill('Parco Avventura');
   await sheet().getByRole('button', { name: /Attività/ }).click();
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
   await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  for (const id of ['next', 'eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
+  for (const id of ['next', 'eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);   // appena creato: solo in Da valutare
   await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Parco Avventura' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
-  await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="next"]').innerText));
+  await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="places"]').innerText));
   assert.doesNotMatch(await secText('eval'), /Parco Avventura/);
-  for (const id of ['eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
+  for (const id of ['next', 'eat', 'see', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
   // filtro per categoria: tolgo "Mangiare" → luogo, mercato e sagra (anche la sagra è stata riconosciuta come "mangiare") spariscono
   await page.locator('#filters .chip.cat-mangiare').click();
   await page.waitForFunction(() => !/Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
@@ -777,6 +777,75 @@ await step('Impostazioni: mostra versione e novità', async () => {
   assert.match(await sheet().innerText(), /Prima versione/);
   await page.goBack();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+});
+await step('Impostazioni › Aspetto: colore, sfumatura, foto propria, trasparenze, testo chiaro, ripristino', async () => {
+  const open = async () => { await page.click('#btnSettings'); await page.waitForSelector('.sheet-head h2:has-text("Impostazioni")'); await sheet().locator('#themeBox > summary').click(); };
+  const close = async () => { await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0); };
+  const before = () => page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage + '|' + getComputedStyle(document.body, '::before').backgroundColor);
+  const bgOf = (sel) => page.evaluate((q) => getComputedStyle(document.querySelector(q)).backgroundColor, sel);
+  const colorOf = (sel) => page.evaluate((q) => getComputedStyle(document.querySelector(q)).color, sel);
+  await open();
+  const box = sheet().locator('#themeBox');
+  assert.match(await box.innerText(), /Barra in alto[\s\S]*Calendario[\s\S]*Riquadri in basso/);
+  // colore pieno
+  await box.getByRole('button', { name: 'Colore pieno' }).click();
+  await box.getByRole('button', { name: 'Colore Blu notte' }).first().click();
+  assert.match(await before(), /rgb\(29, 53, 87\)/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ae.theme')).bg.color), '#1d3557');
+  // sfumatura
+  await box.getByRole('button', { name: 'Sfumatura', exact: true }).click();
+  await box.getByRole('button', { name: 'Sfumatura Tramonto' }).click();
+  assert.match(await before(), /linear-gradient\((180deg, )?rgb\(255, 179, 107\), rgb\(142, 59, 143\)\)/);
+  await box.getByLabel('Direzione della sfumatura').selectOption('diagonal');
+  assert.match(await before(), /linear-gradient\(135deg/);
+  // foto propria (una piccola immagine creata qui)
+  const b64 = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d');
+    g.fillStyle = '#2255aa'; g.fillRect(0, 0, 60, 40); g.fillStyle = '#ffcc00'; g.fillRect(10, 10, 20, 20);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  const fc = page.waitForEvent('filechooser');
+  await box.getByRole('button', { name: 'La mia foto' }).click();
+  await (await fc).setFiles({ name: 'sfondo.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') });
+  await box.locator('img.theme-prev').waitFor();
+  assert.match(await before(), /data:image\/jpeg;base64,/);
+  assert.ok((await page.evaluate(() => localStorage.getItem('ae.bgphoto'))).startsWith('data:image/jpeg;base64,'));
+  assert.ok((await page.evaluate(() => JSON.parse(localStorage.getItem('ae.theme')).bg.photoLum)) > 0);
+  // trasparenza del calendario
+  const cal = box.locator('.zone[data-zone="cal"]');
+  assert.equal(await bgOf('#calendar'), 'rgba(255, 255, 255, 0.93)');
+  await cal.getByLabel('Opacità Calendario').fill('30');
+  assert.equal(await bgOf('#calendar'), 'rgba(255, 255, 255, 0.3)');
+  assert.match(await cal.innerText(), /Opacità: 30%/);
+  // barra in alto scura: testo chiaro; colore a scelta (selettore di colore)
+  const top = box.locator('.zone[data-zone="top"]');
+  await top.getByRole('button', { name: 'Colore Blu notte' }).click();
+  assert.equal(await bgOf('.top'), 'rgba(31, 36, 48, 0.9)');
+  assert.equal(await colorOf('.top h1'), 'rgb(247, 240, 230)');
+  await box.locator('.zone[data-zone="boxes"]').locator('input[type=color]').fill('#ffe8a3');
+  await box.locator('.zone[data-zone="boxes"]').locator('input[type=color]').dispatchEvent('change');
+  assert.equal(await bgOf('details.sec'), 'rgba(255, 232, 163, 0.93)');
+  assert.equal(await page.evaluate(() => document.querySelector('meta[name="theme-color"]').content), '#1f2430');
+  // resta dopo aver ricaricato l'app
+  await close();
+  await page.waitForTimeout(700);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('.cal-grid');
+  assert.equal(await bgOf('#calendar'), 'rgba(255, 255, 255, 0.3)');
+  assert.match(await before(), /data:image\/jpeg;base64,/);
+  // il calendario resta leggibile: i giorni ci sono tutti e i bordi non spariscono
+  assert.equal(await page.locator('.cal-cell').count(), 42);
+  // ripristino
+  await open();
+  await sheet().locator('#themeBox').getByRole('button', { name: 'Ripristina l\'aspetto originale' }).click();
+  await page.getByRole('button', { name: 'Ripristina', exact: true }).click();
+  await page.waitForFunction(() => !localStorage.getItem('ae.theme') && !localStorage.getItem('ae.bgphoto'));
+  assert.match(await before(), /img\/sfondo\.jpg/);
+  assert.equal(await bgOf('#calendar'), 'rgba(255, 255, 255, 0.93)');
+  assert.equal(await bgOf('.top'), 'rgba(255, 244, 228, 0.9)');
+  assert.equal(await page.evaluate(() => document.querySelector('meta[name="theme-color"]').content), '#fbe6cf');
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-top')), false);
+  await close();
 });
 await step('aspetto: sfondo con la foto d\'autunno, tema chiaro, nessun filtro scuro sulla mappa', async () => {
   const css = await page.evaluate(() => ({

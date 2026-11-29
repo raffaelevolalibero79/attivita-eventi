@@ -3,9 +3,19 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.9.2';
-export const APP_DATE = '2026-11-28';
+export const APP_VERSION = '1.10.0';
+export const APP_DATE = '2026-11-29';
 export const CHANGELOG = [
+  { v: '1.10.0', d: '2026-11-29', items: [
+    'Nuovo: Impostazioni › "Aspetto dell\'app". Puoi cambiare lo sfondo con una tua foto della galleria, un colore pieno o una sfumatura (oppure tornare alla foto d\'autunno).',
+    'Barra in alto, calendario e riquadri in basso (Prossimi eventi, Attività, ecc.): per ciascuno scegli il colore e quanto è trasparente (da 0% a 100%). Se scegli un colore scuro il testo diventa chiaro da solo.',
+    'C\'è il pulsante "Ripristina l\'aspetto originale". Le scelte restano solo su questo telefono.',
+    'L\'icona della categoria "Eventi" ora è il calendario 📅 al posto dello spillo.',
+    'Il riquadro "🎯 Attività" ora sta tra "Da valutare" e "Da vedere".',
+  ] },
+  { v: '1.9.3', d: '2026-11-29', items: [
+    'Il riquadro che si chiamava "Eventi" ora si chiama "Attività". Quando segni ⭐ "mi interessa" un luogo di tipo attività, finisce solo lì (non più anche in "Prossimi eventi"). Gli eventi con la data restano in "Prossimi eventi" e nel calendario.',
+  ] },
   { v: '1.9.2', d: '2026-11-28', items: [
     'Link di Google Maps: quando il link contiene "Nome, Via, numero, CAP Città" (come Paradiso Perduto), nome e indirizzo vengono separati e il posto si cerca con la città giusta (Venezia), non più per solo nome.',
     'Sistemato il testo a capo e gli stili in tutta l\'app (il risultato di "Leggi questo link" ora va a capo, le descrizioni mantengono le righe).',

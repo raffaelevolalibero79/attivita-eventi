@@ -11,6 +11,7 @@ import { loadSeen, isNew as isNewDoc, markSeen as markSeenDoc, markAllSeen, desc
 import { openSettings, getHome, getSettings, statusText } from './settings.js';
 import { getPosition, reverseGeocode } from './geo.js';
 import { initEditTools } from './edittools.js';
+import { initTheme } from './theme.js';
 
 const FILTER_KEY = 'ae.filters';
 const defaultFilters = () => ({ cats: [...U.CAT_KEYS], status: 'all', km: 0, trip: '', q: '', more: false });
@@ -27,6 +28,7 @@ function loadFilters() {
 const saveFilters = (f) => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ v: 2, cats: f.cats, status: f.status, km: f.km })); } catch { /* ignora */ } };
 
 async function main() {
+  initTheme();
   initEditTools();
   const store = createStore();
   const gate = $('#gate');

@@ -2,6 +2,7 @@
 // Posizione di casa e chiave Claude NON vengono mai inviate al database condiviso.
 import { el, openSheet, toast, confirmDialog, field, select, downloadText, pickFile, clear } from './ui.js';
 import { CLAUDE_MODELS, CLAUDE_DEFAULT_MODEL, FIREBASE_CONFIG, MAPS_RESOLVER_URL } from './config.js';
+import { buildAppearanceBox } from './themeui.js';
 import { RESOLVER_CODE } from './resolvercode.js';
 import { isResolverUrl, pingResolver, resolveMapsLink } from './mapsresolver.js';
 import { geocode, getPosition, reverseGeocode } from './geo.js';
@@ -208,7 +209,7 @@ export function openSettings({ store, onChanged }) {
 
   const news = el('details', { class: 'fold' }, el('summary', { text: 'Novità delle versioni' }),
     ...CHANGELOG.map((c) => el('div', null, el('div', { class: 'sub', text: `Versione ${c.v} · ${c.d}` }), el('ul', { class: 'news' }, c.items.map((t) => el('li', { text: t }))))));
-  append2(body, accBox, homeBox, resBox, claudeBox, backupBox,
+  append2(body, accBox, homeBox, buildAppearanceBox(), resBox, claudeBox, backupBox,
     el('div', { class: 'hint', text: `Versione ${APP_VERSION} (${APP_DATE}) · progetto sincronizzazione: ${FIREBASE_CONFIG.projectId || 'non collegato'}${isLocalOnlyChosen() ? ' (disattivata)' : ''}` }), news);
 
   const sh = openSheet({ title: 'Impostazioni', body });

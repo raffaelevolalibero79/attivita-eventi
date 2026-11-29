@@ -5,7 +5,7 @@ export const CATEGORIES = {
   mangiare: { label: 'Mangiare', color: '#e8590c', icon: '🍽️' },
   attivita: { label: 'Attività', color: '#2f9e44', icon: '🎯' },
   vedere: { label: 'Da vedere', color: '#1c7ed6', icon: '🏛️' },
-  luoghi: { label: 'Eventi', color: '#0c8599', icon: '📍' },     // solo per i luoghi (segnaposto GPS), non per gli eventi
+  luoghi: { label: 'Eventi', color: '#0c8599', icon: '📅' },     // solo per i luoghi (segnaposto GPS), non per gli eventi
 };
 export const CAT_KEYS = Object.keys(CATEGORIES);
 export const EVENT_CAT_KEYS = ['mangiare', 'attivita', 'vedere'];

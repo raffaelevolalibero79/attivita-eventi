@@ -1,9 +1,9 @@
 // sections.js — righe riutilizzabili e sezioni a tendina.
 // Dove finisce ogni cosa (ogni elemento sta in UN solo riquadro, secondo lo stato):
 //   • "da valutare"      → solo in "Da valutare" (eventi e luoghi di qualsiasi categoria, tranne i segnaposto "Luoghi")
-//   • categoria "Luoghi" → semplici segnaposto GPS: stanno subito nel riquadro "Luoghi" (non serve valutarli), tranne se segnati "non mi interessa"
-//   • "mi interessa"     → eventi e luoghi "attività" in "Prossimi eventi"; luoghi "da vedere" in "Da vedere"; luoghi "mangiare" in "Mangiare"
-//   • "fatto"            → i luoghi "da vedere" e "mangiare" restano nel loro riquadro con l'etichetta; le attività vanno in "Luoghi";
+//   • categoria "Eventi" (ex "Luoghi") → semplici segnaposto GPS: stanno subito nel riquadro "Attività" (non serve valutarli), tranne se segnati "non mi interessa"
+//   • "mi interessa"     → gli eventi (con o senza data) in "Prossimi eventi"; i luoghi "attività" SOLO in "Attività"; luoghi "da vedere" in "Da vedere"; luoghi "mangiare" in "Mangiare"
+//   • "fatto"            → i luoghi "da vedere" e "mangiare" restano nel loro riquadro con l'etichetta; le attività restano in "Attività";
 //                          gli eventi escono da "Prossimi eventi" (restano nel calendario)
 //   • "non mi interessa" → solo in "Non mi interessa"
 //   • il calendario mostra sempre tutti gli eventi che hanno una data.
@@ -72,11 +72,11 @@ export function createSections(host, ctx) {
   const isOther = (c) => !isSee(c) && !isEat(c) && !isPin(c);       // attività (e qualunque categoria sconosciuta)
   const DONE = ['interessa', 'fatto'];
   const defs = [
-    { id: 'next', title: '📅 Prossimi eventi', build: buildNext, count: (d) => nextOccs(d).length + nextPlaces(d).length },
+    { id: 'next', title: '📅 Prossimi eventi', build: buildNext, count: (d) => nextOccs(d).length },
     { id: 'eval', title: '❔ Da valutare', build: buildEval, count: (d) => evalItems(d).events.length + evalItems(d).places.length },
+    { id: 'places', title: '🎯 Attività', build: buildPins, count: (d) => pinItems(d).length },
     { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere" che ti interessa. Segna ⭐ un luogo in "Da valutare" e arriva qui.'), count: (d) => placesOf(d, isSee, DONE).length },
     { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare che ti interessa. Segna ⭐ un luogo in "Da valutare" e arriva qui.'), count: (d) => placesOf(d, isEat, DONE).length },
-    { id: 'places', title: '📍 Eventi', build: buildPins, count: (d) => pinItems(d).length },
     { id: 'no', title: '🚫 Non mi interessa', build: buildNo, count: (d) => noItems(d).events.length + noItems(d).places.length },
     { id: 'trips', title: '🧳 Viaggi', build: buildTrips, count: (d) => d.trips.length },
   ];
@@ -113,14 +113,10 @@ export function createSections(host, ctx) {
   const plH = () => ({ onOpen: ctx.openPlace, onStatus: ctx.setStatus, home: ctx.home(), isNew: ctx.isNew });
   const empty = (t) => el('div', { class: 'empty', text: t });
 
-  const nextPlaces = (data) => placesOf(data, isOther, ['interessa']).sort((a, b) => a.name.localeCompare(b.name, 'it'));
   function buildNext(data) {
     const occ = nextOccs(data);
-    const acts = nextPlaces(data);
-    if (!occ.length && !acts.length) return [empty('Nessun evento o attività che ti interessa. Segna ⭐ qualcosa in "Da valutare" e arriva qui.')];
-    const out = occ.map((o) => eventRow(o, evH()));
-    if (acts.length) { if (occ.length) out.push(el('div', { class: 'sub', text: 'Attività (senza data)' })); out.push(...acts.map((p) => placeRow(p, plH()))); }
-    return out;
+    if (!occ.length) return [empty('Nessun evento che ti interessa. Segna ⭐ un evento in "Da valutare" e arriva qui.')];
+    return occ.map((o) => eventRow(o, evH()));
   }
   function buildEval(data) {
     const { events, places } = evalItems(data);
@@ -146,14 +142,14 @@ export function createSections(host, ctx) {
     if (places.length) { out.push(el('div', { class: 'sub', text: 'Luoghi' })); out.push(...places.map((p) => placeRow(p, plH()))); }
     return out;
   }
-  // "Luoghi": i segnaposto semplici (categoria Luoghi) + le attività già fatte
+  // "Attività": i luoghi "attività" che ti interessano o già fatti + i segnaposto semplici (categoria "Eventi", ex "Luoghi")
   function pinItems(data) {
-    return data.fPlaces.filter((p) => (isPin(p.category) && p.status !== 'non_interessa') || (isOther(p.category) && p.status === 'fatto'))
+    return data.fPlaces.filter((p) => (isPin(p.category) && p.status !== 'non_interessa') || (isOther(p.category) && ['interessa', 'fatto'].includes(p.status)))
       .sort((a, b) => a.name.localeCompare(b.name, 'it'));
   }
   function buildPins(data) {
     const list = pinItems(data);
-    return list.length ? list.map((p) => placeRow(p, plH())) : [empty('Qui trovi i segnaposto GPS che classifichi come "Eventi" (creati nell\'app o importati da Google Maps) e le attività già fatte.')];
+    return list.length ? list.map((p) => placeRow(p, plH())) : [empty('Qui trovi le attività che ti interessano (segna ⭐ un luogo "attività" in "Da valutare") e quelle già fatte, più i segnaposto GPS della categoria "Eventi".')];
   }
   function buildCat(data, cats, emptyText, sts = DONE) {
     const order = { interessa: 0, fatto: 1 };

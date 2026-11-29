@@ -6,6 +6,7 @@ import { locationLinks, hasLocation, packingText } from '../js/sharelinks.js';
 import vm from 'node:vm';
 import { RESOLVER_CODE } from '../js/resolvercode.js';
 import { isResolverUrl, resolveMapsLink, pingResolver } from '../js/mapsresolver.js';
+import * as T from '../js/theme.js';
 import { authorLabel, loadSeen, isNew, markSeen, markAllSeen, describe } from '../js/news.js';
 
 let n = 0;
@@ -366,5 +367,69 @@ await ta('lettore (app): dal nome lungo del link ricava nome e indirizzo (caso P
   assert.equal(r.lat, null);
   assert.equal(r.name, 'Paradiso Perduto');
   assert.equal(r.address, 'Fondamenta Cannaregio, 2540, 30100 Venezia VE');
+});
+
+// ---------- aspetto (theme.js) ----------
+const themeStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }; };
+const themeRoot = () => { const st = new Map(), at = new Map(); return { st, at, style: { setProperty: (k, v) => st.set(k, v), removeProperty: (k) => st.delete(k) }, setAttribute: (k, v) => at.set(k, v), removeAttribute: (k) => at.delete(k), ownerDocument: null }; };
+t('aspetto: di partenza uguale all\'aspetto originale, niente stile aggiunto', () => {
+  const r = themeRoot();
+  T.applyTheme(T.getTheme(themeStore()), r, '');
+  assert.equal(r.st.size, 0);
+  assert.equal(r.at.size, 0);
+  assert.ok(T.isDefaultTheme(T.getTheme(themeStore())));
+});
+t('aspetto: i valori sbagliati vengono ripuliti (colori, opacità, modo)', () => {
+  const x = T.normTheme({ bg: { mode: 'boh', color: 'red', c1: '#12345', dir: '../x' }, cal: { color: 'url(javascript:1)', opacity: 7 }, top: { opacity: -3 }, boxes: { opacity: '0.5' } });
+  assert.equal(x.bg.mode, 'photo');
+  assert.equal(x.bg.color, '#b4461c');
+  assert.equal(x.bg.dir, 'vertical');
+  assert.equal(x.cal.color, '#ffffff');
+  assert.equal(x.cal.opacity, 1);
+  assert.equal(x.top.opacity, 0);
+  assert.equal(x.boxes.opacity, 0.5);
+  assert.equal(T.normTheme(null).top.opacity, 0.9);
+  assert.equal(T.normTheme({ cal: { opacity: null } }).cal.opacity, 0.93);
+});
+t('aspetto: salva, rilegge e ripristina (compresa la foto)', () => {
+  const st = themeStore();
+  const th = T.getTheme(st); th.bg.mode = 'color'; th.bg.color = '#1D3557'; th.cal.opacity = 0.4;
+  assert.ok(T.saveTheme(th, st));
+  const back = T.getTheme(st);
+  assert.equal(back.bg.color, '#1d3557');
+  assert.equal(back.cal.opacity, 0.4);
+  assert.ok(T.savePhoto('data:image/jpeg;base64,/9j/4AAQ', st));
+  assert.ok(T.getPhoto(st).startsWith('data:image/jpeg'));
+  assert.equal(T.savePhoto('data:text/html;base64,AAAA', st), false);            // solo immagini JPEG ridotte dall'app
+  assert.equal(T.savePhoto('data:image/jpeg;base64,AAA");background:url(http://x', st), false);
+  T.resetTheme(st);
+  assert.ok(T.isDefaultTheme(T.getTheme(st)));
+  assert.equal(T.getPhoto(st), '');
+});
+t('aspetto: sfondo colore / sfumatura / foto propria → valori CSS', () => {
+  const r = themeRoot();
+  const th = T.normTheme({ bg: { mode: 'color', color: '#2d6a4f' } });
+  T.applyTheme(th, r, '');
+  assert.equal(r.st.get('--bg-main'), '#2d6a4f');
+  assert.equal(r.at.get('data-bg'), 'color');
+  T.applyTheme(T.normTheme({ bg: { mode: 'gradient', c1: '#ffb36b', c2: '#8e3b8f', dir: 'diagonal' } }), r, '');
+  assert.equal(r.st.get('--bg-main'), 'linear-gradient(135deg, #ffb36b, #8e3b8f)');
+  T.applyTheme(T.normTheme({ bg: { mode: 'mine' } }), r, '');                  // "mia foto" senza foto: torna l'originale
+  assert.equal(r.at.has('data-bg'), false);
+  T.applyTheme(T.normTheme({ bg: { mode: 'mine' } }), r, 'data:image/jpeg;base64,AAAA');
+  assert.match(r.st.get('--bg-main'), /url\("data:image\/jpeg;base64,AAAA"\) center \/ cover no-repeat$/);
+});
+t('aspetto: trasparenza e colore delle zone; testo chiaro se la zona è scura', () => {
+  const r = themeRoot();
+  T.applyTheme(T.normTheme({ cal: { color: '#ffffff', opacity: 0.3 }, top: { color: '#1f2430', opacity: 0.95 }, boxes: { color: '#e3f2ff', opacity: 0.93 } }), r, '');
+  assert.equal(r.st.get('--cal-bg'), 'rgba(255,255,255,0.3)');
+  assert.equal(r.st.get('--top-bg'), 'rgba(31,36,48,0.95)');
+  assert.equal(r.at.get('data-top'), 'dark');
+  assert.equal(r.at.has('data-cal'), false);
+  assert.equal(r.at.has('data-boxes'), false);
+  // zona trasparente su uno sfondo scuro: anche qui il testo diventa chiaro
+  T.applyTheme(T.normTheme({ bg: { mode: 'color', color: '#212529' }, cal: { opacity: 0.1 } }), r, '');
+  assert.equal(r.at.get('data-cal'), 'dark');
+  assert.equal(T.isDarkZone('#ffffff', 0.93, 0.1), false);
 });
 console.log(`\n${n} test superati`);
