@@ -3,9 +3,12 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.9.2';
-export const APP_DATE = '2026-11-28';
+export const APP_VERSION = '1.9.3';
+export const APP_DATE = '2026-11-29';
 export const CHANGELOG = [
+  { v: '1.9.3', d: '2026-11-29', items: [
+    'Il riquadro che si chiamava "Eventi" ora si chiama "Attività". Quando segni ⭐ "mi interessa" un luogo di tipo attività, finisce solo lì (non più anche in "Prossimi eventi"). Gli eventi con la data restano in "Prossimi eventi" e nel calendario.',
+  ] },
   { v: '1.9.2', d: '2026-11-28', items: [
     'Link di Google Maps: quando il link contiene "Nome, Via, numero, CAP Città" (come Paradiso Perduto), nome e indirizzo vengono separati e il posto si cerca con la città giusta (Venezia), non più per solo nome.',
     'Sistemato il testo a capo e gli stili in tutta l\'app (il risultato di "Leggi questo link" ora va a capo, le descrizioni mantengono le righe).',

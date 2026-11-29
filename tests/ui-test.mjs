@@ -46,7 +46,7 @@ await step('avvio: calendario del mese corrente, sezioni chiuse', async () => {
   assert.equal(await page.locator('.cal-cell').count(), 42);
   assert.equal(await page.locator('details.sec[open]').count(), 0);
   assert.equal(await page.locator('details.sec').count(), 7);
-  assert.deepEqual(await page.locator('details.sec > summary').allInnerTexts().then((a) => a.map((t) => t.replace(/\s*\d+\s*$/, '').replace(/\s+/g, ' ').trim())), ['📅 Prossimi eventi', '❔ Da valutare', '🏛️ Da vedere', '🍽️ Mangiare', '📍 Eventi', '🚫 Non mi interessa', '🧳 Viaggi']);
+  assert.deepEqual(await page.locator('details.sec > summary').allInnerTexts().then((a) => a.map((t) => t.replace(/\s*\d+\s*$/, '').replace(/\s+/g, ' ').trim())), ['📅 Prossimi eventi', '❔ Da valutare', '🏛️ Da vedere', '🍽️ Mangiare', '🎯 Attività', '🚫 Non mi interessa', '🧳 Viaggi']);
   assert.doesNotMatch(await page.locator('#sections').innerText(), /Statistiche/);
   assert.equal((await page.locator('header.top h1').innerText()).trim(), 'Attività ed eventi');      // niente numero di versione nel titolo
   assert.equal(await page.locator('#ver').count(), 0);
@@ -177,18 +177,18 @@ await step('luogo a mano, sezioni a tendina e filtri', async () => {
   await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
   await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Osteria Al Ponte' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
   await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
-  // luogo di tipo "attività": da valutare → ⭐ → "Prossimi eventi" (non in Luoghi, non in Da vedere/Mangiare)
+  // luogo di tipo "attività": da valutare → ⭐ → SOLO nel riquadro "Attività" (non in Prossimi eventi, non in Da vedere/Mangiare)
   await addMenu('Nuovo luogo a mano');
   await page.getByLabel('Nome *').fill('Parco Avventura');
   await sheet().getByRole('button', { name: /Attività/ }).click();
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
   await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  for (const id of ['next', 'eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
+  for (const id of ['next', 'eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);   // appena creato: solo in Da valutare
   await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Parco Avventura' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
-  await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="next"]').innerText));
+  await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="places"]').innerText));
   assert.doesNotMatch(await secText('eval'), /Parco Avventura/);
-  for (const id of ['eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
+  for (const id of ['next', 'eat', 'see', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
   // filtro per categoria: tolgo "Mangiare" → luogo, mercato e sagra (anche la sagra è stata riconosciuta come "mangiare") spariscono
   await page.locator('#filters .chip.cat-mangiare').click();
   await page.waitForFunction(() => !/Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
