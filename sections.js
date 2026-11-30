@@ -1,14 +1,12 @@
 // sections.js — righe riutilizzabili e sezioni a tendina.
 // Dove finisce ogni cosa (ogni elemento sta in UN solo riquadro, secondo lo stato):
-//   • "da valutare"      → solo in "Da valutare" (eventi e luoghi di qualsiasi categoria, tranne i segnaposto "Luoghi")
-//   • categoria "Eventi" (ex "Luoghi") → semplici segnaposto GPS: stanno subito nel riquadro "Attività" (non serve valutarli), tranne se segnati "non mi interessa"
-//   • "mi interessa"     → gli eventi (con o senza data) in "Prossimi eventi"; i luoghi "attività" SOLO in "Attività"; luoghi "da vedere" in "Da vedere"; luoghi "mangiare" in "Mangiare"
-//   • "fatto"            → i luoghi "da vedere" e "mangiare" restano nel loro riquadro con l'etichetta; le attività restano in "Attività";
-//                          gli eventi escono da "Prossimi eventi" (restano nel calendario)
-//   • "non mi interessa" → solo in "Non mi interessa"
+//   • EVENTI: nuovi → "Da valutare"; "mi interessa" → "Prossimi eventi"; "non mi interessa" → "Non mi interessa"; "fatto" → escono da "Prossimi eventi".
+//   • LUOGHI (attività, da vedere, mangiare, segnaposto "Eventi"): non si valutano, stanno subito nel loro riquadro
+//     ("Attività" per le attività e per i segnaposto GPS, "Da vedere", "Mangiare"). Se non servono più si cancellano.
 //   • il calendario mostra sempre tutti gli eventi che hanno una data.
 import { el, clear } from './ui.js';
 import * as U from './util.js';
+import { openCalExport } from './calui.js';
 
 const cat = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
 const sk = (s) => (U.STATUSES[s] ? s : 'da_valutare');
@@ -48,14 +46,16 @@ export function placeRow(p, { onOpen, onStatus, home, isNew }) {
   const km = home && Number.isFinite(p.lat) ? U.haversineKm(home, p) : null;
   const tags = [el('span', { class: 'tag', text: `${cat(p.category).icon} ${cat(p.category).label}` })];
   if (km != null) tags.push(el('span', { class: 'tag', text: `${km < 10 ? km.toFixed(1) : Math.round(km)} km da casa` }));
-  if (p.status !== 'interessa' && !(p.category === 'luoghi' && p.status === 'da_valutare')) tags.push(el('span', { class: 'tag', text: U.STATUSES[sk(p.status)].short }));
+  const ps = U.placeState(p);
+  if (ps !== 'attivo') tags.push(el('span', { class: 'tag', text: U.STATUSES[ps].short }));
   if (isNew && isNew(p)) tags.unshift(el('span', { class: 'tag new', text: `🆕 nuovo · ${p.by}` }));
   if (p.rating) tags.push(el('span', { class: 'tag', text: '★'.repeat(Math.round(p.rating)) }));
-  return el('div', { class: `row cat-${U.CATEGORIES[p.category] ? p.category : 'attivita'} st-${sk(p.status)}` },
+  // i luoghi non hanno ⭐ e ✕: se non servono più si cancellano dalla scheda
+  return el('div', { class: `row cat-${U.CATEGORIES[p.category] ? p.category : 'attivita'} st-${ps}` },
     el('div', { class: 'stripe' }),
     el('button', { type: 'button', class: 'main', onclick: () => onOpen(p) },
       el('div', { class: 'title', text: p.name }), p.address ? el('div', { class: 'meta', text: p.address }) : null, el('div', null, tags)),
-    quickActs(p, (st) => onStatus('places', p, st)));
+    el('div'));
 }
 
 const OPEN_KEY = 'ae.open';
@@ -65,19 +65,18 @@ const writeOpen = (s) => { try { localStorage.setItem(OPEN_KEY, JSON.stringify([
 // ctx: { data() → {fEvents, fPlaces, allEvents, allPlaces, trips}, home(), openEvent, openPlace, openTrip, newTrip, setStatus }
 export function createSections(host, ctx) {
   const open = readOpen();
-  const placesOf = (d, cats, sts) => d.fPlaces.filter((p) => sts.includes(p.status) && cats(p.category));
+  const placesOf = (d, cats) => d.fPlaces.filter((p) => cats(p.category));
   const isSee = (c) => c === 'vedere';
   const isEat = (c) => c === 'mangiare';
   const isPin = (c) => c === 'luoghi';
   const isOther = (c) => !isSee(c) && !isEat(c) && !isPin(c);       // attività (e qualunque categoria sconosciuta)
-  const DONE = ['interessa', 'fatto'];
   const defs = [
     { id: 'next', title: '📅 Prossimi eventi', build: buildNext, count: (d) => nextOccs(d).length },
-    { id: 'eval', title: '❔ Da valutare', build: buildEval, count: (d) => evalItems(d).events.length + evalItems(d).places.length },
+    { id: 'eval', title: '❔ Da valutare', build: buildEval, count: (d) => evalItems(d).events.length },
     { id: 'places', title: '🎯 Attività', build: buildPins, count: (d) => pinItems(d).length },
-    { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere" che ti interessa. Segna ⭐ un luogo in "Da valutare" e arriva qui.'), count: (d) => placesOf(d, isSee, DONE).length },
-    { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare che ti interessa. Segna ⭐ un luogo in "Da valutare" e arriva qui.'), count: (d) => placesOf(d, isEat, DONE).length },
-    { id: 'no', title: '🚫 Non mi interessa', build: buildNo, count: (d) => noItems(d).events.length + noItems(d).places.length },
+    { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere". Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.'), count: (d) => placesOf(d, isSee).length },
+    { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare. Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.'), count: (d) => placesOf(d, isEat).length },
+    { id: 'no', title: '🚫 Non mi interessa', build: buildNo, count: (d) => noItems(d).events.length },
     { id: 'trips', title: '🧳 Viaggi', build: buildTrips, count: (d) => d.trips.length },
   ];
   const nodes = {};
@@ -105,8 +104,7 @@ export function createSections(host, ctx) {
       const n = U.nextOccurrence(ev, t);
       return n;
     }).filter(Boolean).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-    const places = data.fPlaces.filter((p) => p.status === 'da_valutare' && !isPin(p.category)).sort((a, b) => a.name.localeCompare(b.name, 'it'));
-    return { events, places };
+    return { events };
   }
 
   const evH = () => ({ onOpen: ctx.openEvent, onStatus: ctx.setStatus, isNew: ctx.isNew });
@@ -115,45 +113,37 @@ export function createSections(host, ctx) {
 
   function buildNext(data) {
     const occ = nextOccs(data);
-    if (!occ.length) return [empty('Nessun evento che ti interessa. Segna ⭐ un evento in "Da valutare" e arriva qui.')];
-    return occ.map((o) => eventRow(o, evH()));
+    const tools = el('button', { class: 'btn small', type: 'button', text: '📆 Esporta in Google Calendar', onclick: () => openCalExport(ctx.store) });
+    if (!occ.length) return [empty('Nessun evento che ti interessa. Segna ⭐ un evento in "Da valutare" e arriva qui.'), tools];
+    return [tools, ...occ.map((o) => eventRow(o, evH()))];
   }
   function buildEval(data) {
-    const { events, places } = evalItems(data);
-    const out = [];
-    if (!events.length && !places.length) return [empty('Niente da valutare: bel lavoro! 🎉')];
-    out.push(el('div', { class: 'hint', text: 'Tocca ⭐ se ti interessa o ✕ se non ti interessa: in questo modo l\'elemento esce da questo elenco.' }));
-    if (events.length) { out.push(el('div', { class: 'sub', text: 'Eventi' })); out.push(...events.map((o) => eventRow(o, evH()))); }
-    if (places.length) { out.push(el('div', { class: 'sub', text: 'Luoghi' })); out.push(...places.map((p) => placeRow(p, plH()))); }
-    return out;
+    const { events } = evalItems(data);
+    if (!events.length) return [empty('Nessun evento da valutare: bel lavoro! 🎉')];
+    return [el('div', { class: 'hint', text: 'Tocca ⭐ se ti interessa o ✕ se non ti interessa: in questo modo l\'evento esce da questo elenco.' }), ...events.map((o) => eventRow(o, evH()))];
   }
   function noItems(data) {
     const t = today();
     const events = data.fEvents.filter((e) => e.status === 'non_interessa').map((ev) => (ev.startDate ? (U.nextOccurrence(ev, t) || { ev, date: ev.startDate }) : { ev, date: '' }))
       .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-    const places = data.fPlaces.filter((p) => p.status === 'non_interessa').sort((a, b) => a.name.localeCompare(b.name, 'it'));
-    return { events, places };
+    return { events };
   }
   function buildNo(data) {
-    const { events, places } = noItems(data);
-    if (!events.length && !places.length) return [empty('Qui finisce quello che segni con ✕. Se cambi idea, tocca ⭐ o di nuovo ✕ per rimetterlo in "Da valutare".')];
-    const out = [];
-    if (events.length) { out.push(el('div', { class: 'sub', text: 'Eventi' })); out.push(...events.map((o) => eventRow(o, evH()))); }
-    if (places.length) { out.push(el('div', { class: 'sub', text: 'Luoghi' })); out.push(...places.map((p) => placeRow(p, plH()))); }
-    return out;
+    const { events } = noItems(data);
+    if (!events.length) return [empty('Qui finiscono gli eventi che segni con ✕. Se cambi idea, tocca ⭐ o di nuovo ✕ per rimetterli in "Da valutare".')];
+    return events.map((o) => eventRow(o, evH()));
   }
-  // "Attività": i luoghi "attività" che ti interessano o già fatti + i segnaposto semplici (categoria "Eventi", ex "Luoghi")
+  const placeOrder = (a, b) => (U.placeState(a) === 'fatto') - (U.placeState(b) === 'fatto') || a.name.localeCompare(b.name, 'it');   // i "fatto" in fondo
+  // "Attività": i luoghi di tipo attività + i segnaposto semplici (categoria "Eventi")
   function pinItems(data) {
-    return data.fPlaces.filter((p) => (isPin(p.category) && p.status !== 'non_interessa') || (isOther(p.category) && ['interessa', 'fatto'].includes(p.status)))
-      .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+    return data.fPlaces.filter((p) => isPin(p.category) || isOther(p.category)).sort(placeOrder);
   }
   function buildPins(data) {
     const list = pinItems(data);
-    return list.length ? list.map((p) => placeRow(p, plH())) : [empty('Qui trovi le attività che ti interessano (segna ⭐ un luogo "attività" in "Da valutare") e quelle già fatte, più i segnaposto GPS della categoria "Eventi".')];
+    return list.length ? list.map((p) => placeRow(p, plH())) : [empty('Qui trovi i luoghi di tipo attività e i segnaposto GPS della categoria "Eventi". Aggiungili con il pulsante ＋.')];
   }
-  function buildCat(data, cats, emptyText, sts = DONE) {
-    const order = { interessa: 0, fatto: 1 };
-    const list = placesOf(data, cats, sts).sort((a, b) => (order[a.status] ?? 0) - (order[b.status] ?? 0) || a.name.localeCompare(b.name, 'it'));
+  function buildCat(data, cats, emptyText) {
+    const list = placesOf(data, cats).sort(placeOrder);
     return list.length ? list.map((p) => placeRow(p, plH())) : [empty(emptyText)];
   }
   function buildTrips(data) {

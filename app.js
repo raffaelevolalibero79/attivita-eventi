@@ -11,7 +11,9 @@ import { loadSeen, isNew as isNewDoc, markSeen as markSeenDoc, markAllSeen, desc
 import { openSettings, getHome, getSettings, statusText } from './settings.js';
 import { getPosition, reverseGeocode } from './geo.js';
 import { initEditTools } from './edittools.js';
-import { initTheme } from './theme.js';
+import { applyLook } from './look.js';
+
+applyLook();   // sfondo e colori scelti in Impostazioni › Aspetto, subito all'apertura
 
 const FILTER_KEY = 'ae.filters';
 const defaultFilters = () => ({ cats: [...U.CAT_KEYS], status: 'all', km: 0, trip: '', q: '', more: false });
@@ -28,7 +30,6 @@ function loadFilters() {
 const saveFilters = (f) => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ v: 2, cats: f.cats, status: f.status, km: f.km })); } catch { /* ignora */ } };
 
 async function main() {
-  initTheme();
   initEditTools();
   const store = createStore();
   const gate = $('#gate');
@@ -77,6 +78,8 @@ async function main() {
     const q = filters.q.trim().toLowerCase();
     const okCat = (x) => filters.cats.includes(x.category);
     const okSt = (x) => filters.status === 'all' || x.status === filters.status;
+    // i luoghi non hanno gli stati "da valutare" ecc.: il filtro vale per loro solo con "Fatto"
+    const okStP = (p) => filters.status === 'all' || (filters.status === 'fatto' ? p.status === 'fatto' : true);
     const okTrip = (x) => !filters.trip || x.tripId === filters.trip;
     const okKm = (x) => !filters.km || !home || (Number.isFinite(x.lat) && U.haversineKm(home, x) <= filters.km);
     const okQ = (hay) => !q || hay.includes(q);
@@ -85,7 +88,7 @@ async function main() {
       fEvents: s.events.filter((e) => okCat(e) && okSt(e) && okTrip(e) && okKm(e) && okQ(evText(e))),
       // Il calendario mostra sempre ogni evento con una data, qualunque sia il suo stato (il filtro "stato" non lo nasconde)
       calEvents: s.events.filter((e) => okCat(e) && okTrip(e) && okKm(e) && okQ(evText(e))),
-      fPlaces: s.places.filter((p) => okCat(p) && okSt(p) && okTrip(p) && okKm(p) && okQ(text(p.name, p.address, p.description, p.notes))),
+      fPlaces: s.places.filter((p) => okCat(p) && okStP(p) && okTrip(p) && okKm(p) && okQ(text(p.name, p.address, p.description, p.notes))),
     };
   }
 
@@ -148,7 +151,7 @@ async function main() {
     openPlace: (p) => openPlaceDetail(ctx, p.id),
     openTrip: (t) => openTripView(ctx, t.id),
     newTrip: () => openTripForm(ctx),
-    setStatus: ctx.setStatus,
+    setStatus: ctx.setStatus, store,
   });
 
   // ---------- mappa ----------
@@ -156,7 +159,7 @@ async function main() {
     ctx.data();
     const t = U.localToday();
     const items = [];
-    for (const p of data.fPlaces) if (Number.isFinite(p.lat)) items.push({ kind: 'place', id: p.id, lat: p.lat, lng: p.lng, category: p.category, status: p.status, title: p.name, subtitle: p.address || 'Luogo' });
+    for (const p of data.fPlaces) if (Number.isFinite(p.lat)) items.push({ kind: 'place', id: p.id, lat: p.lat, lng: p.lng, category: p.category, status: U.placeState(p), title: p.name, subtitle: p.address || 'Luogo' });
     for (const e of data.fEvents) {
       if (!Number.isFinite(e.lat)) continue;
       const n = e.startDate ? U.nextOccurrence(e, t) : null;

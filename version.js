@@ -3,15 +3,18 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.10.0';
+export const APP_VERSION = '1.11.0';
 export const APP_DATE = '2026-11-29';
 export const CHANGELOG = [
+  { v: '1.11.0', d: '2026-11-29', items: [
+    'Solo gli eventi passano da "Da valutare" (⭐ / ✕). Attività, Da vedere e Mangiare vanno direttamente nel loro riquadro, senza stellina e X: se non servono più si eliminano dalla scheda. Nella scheda di un luogo resta solo "Fatto / visitato". I luoghi che prima erano in "Da valutare" ora sono nel loro riquadro.',
+    'Nel nuovo evento (e nella modifica) ora si può scegliere anche la categoria "Eventi".',
+    'Google Calendar: nella scheda di ogni evento con una data c\'è "Aggiungi a Google Calendar" (si apre il tuo calendario con l\'evento già compilato, anche con la ripetizione) e il file .ics. In "Prossimi eventi" e nelle Impostazioni c\'è "Esporta in Google Calendar" per mandare tutti gli eventi insieme. Ognuno lo fa col proprio account: l\'app non entra nel calendario di nessuno.',
+  ] },
   { v: '1.10.0', d: '2026-11-29', items: [
-    'Nuovo: Impostazioni › "Aspetto dell\'app". Puoi cambiare lo sfondo con una tua foto della galleria, un colore pieno o una sfumatura (oppure tornare alla foto d\'autunno).',
-    'Barra in alto, calendario e riquadri in basso (Prossimi eventi, Attività, ecc.): per ciascuno scegli il colore e quanto è trasparente (da 0% a 100%). Se scegli un colore scuro il testo diventa chiaro da solo.',
-    'C\'è il pulsante "Ripristina l\'aspetto originale". Le scelte restano solo su questo telefono.',
-    'L\'icona della categoria "Eventi" ora è il calendario 📅 al posto dello spillo.',
-    'Il riquadro "🎯 Attività" ora sta tra "Da valutare" e "Da vedere".',
+    'Nuova schermata Impostazioni › "Cambia l\'aspetto dell\'app": puoi cambiare lo sfondo (una tua foto, un colore pieno o una sfumatura), l\'opacità del calendario e dei riquadri, il colore e l\'opacità della barra in alto e di una fascia colorata in basso, con anteprima. Resta solo su questo telefono.',
+    'La categoria "Eventi" ora ha l\'icona del calendario (📅) al posto dello spillo.',
+    'Il riquadro "Attività" ora sta tra "Da valutare" e "Da vedere".',
   ] },
   { v: '1.9.3', d: '2026-11-29', items: [
     'Il riquadro che si chiamava "Eventi" ora si chiama "Attività". Quando segni ⭐ "mi interessa" un luogo di tipo attività, finisce solo lì (non più anche in "Prossimi eventi"). Gli eventi con la data restano in "Prossimi eventi" e nel calendario.',

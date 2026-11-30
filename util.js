@@ -5,10 +5,13 @@ export const CATEGORIES = {
   mangiare: { label: 'Mangiare', color: '#e8590c', icon: '🍽️' },
   attivita: { label: 'Attività', color: '#2f9e44', icon: '🎯' },
   vedere: { label: 'Da vedere', color: '#1c7ed6', icon: '🏛️' },
-  luoghi: { label: 'Eventi', color: '#0c8599', icon: '📅' },     // solo per i luoghi (segnaposto GPS), non per gli eventi
+  luoghi: { label: 'Eventi', color: '#0c8599', icon: '📅' },     // per eventi e per i semplici segnaposto GPS
 };
 export const CAT_KEYS = Object.keys(CATEGORIES);
-export const EVENT_CAT_KEYS = ['mangiare', 'attivita', 'vedere'];
+export const EVENT_CAT_KEYS = ['mangiare', 'attivita', 'vedere', 'luoghi'];
+
+// I luoghi non si "valutano": stanno subito nel loro riquadro. Stato di un luogo: 'fatto' (già visitato), 'non_interessa' (vecchio, da cancellare) o 'attivo'.
+export const placeState = (p) => (p && p.status === 'fatto' ? 'fatto' : p && p.status === 'non_interessa' ? 'non_interessa' : 'attivo');
 
 export const STATUSES = {
   da_valutare: { label: 'Da valutare', short: 'Da valutare', icon: '❔' },
@@ -495,7 +498,7 @@ export function sanitizeDoc(coll, o) {
       ...base,
       name: cap(o.name, 200) || 'Senza nome',
       category: oneOf(o.category, CAT_KEYS, 'attivita'),
-      status: oneOf(o.status, STATUS_KEYS, 'da_valutare'),
+      status: oneOf(o.status, STATUS_KEYS, 'interessa'),
       description: cap(o.description, 10000),
       address: cap(o.address, 300),
       ...geo(o),

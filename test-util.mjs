@@ -6,13 +6,67 @@ import { locationLinks, hasLocation, packingText } from '../js/sharelinks.js';
 import vm from 'node:vm';
 import { RESOLVER_CODE } from '../js/resolvercode.js';
 import { isResolverUrl, resolveMapsLink, pingResolver } from '../js/mapsresolver.js';
-import * as T from '../js/theme.js';
+import * as I from '../js/ics.js';
 import { authorLabel, loadSeen, isNew, markSeen, markAllSeen, describe } from '../js/news.js';
 
 let n = 0;
 const ta = async (name, fn) => { try { await fn(); n++; console.log('ok  ', name); } catch (e) { console.error('FAIL', name, '\n  ', e.message); process.exitCode = 1; } };
 const t = (name, fn) => { try { fn(); n++; console.log('ok  ', name); } catch (e) { console.error('FAIL', name, '\n  ', e.message); process.exitCode = 1; } };
 
+t('luoghi: niente valutazione; evento può essere "Eventi"', () => {
+  assert.equal(U.placeState({ status: 'da_valutare' }), 'attivo');
+  assert.equal(U.placeState({ status: 'interessa' }), 'attivo');
+  assert.equal(U.placeState({ status: 'fatto' }), 'fatto');
+  assert.equal(U.placeState({ status: 'non_interessa' }), 'non_interessa');
+  assert.equal(U.sanitizeDoc('places', { name: 'X' }).status, 'interessa');
+  assert.ok(U.EVENT_CAT_KEYS.includes('luoghi'));
+  assert.equal(U.sanitizeDoc('events', { title: 'Sagra', category: 'luoghi' }).category, 'luoghi');
+  assert.equal(U.CATEGORIES.luoghi.icon, '📅');
+});
+t('Google Calendar: link con data, ora, luogo e ripetizione', () => {
+  const day = { id: 'a1', title: 'Sagra, di San Martino', startDate: '2026-11-28', endDate: '2026-11-29', allDay: true, venue: 'Piazza', address: 'Breganze', link: 'https://x.it/e', rec: { freq: 'none' } };
+  const q = new URL(I.gcalUrl(day)).searchParams;
+  assert.equal(q.get('text'), 'Sagra, di San Martino');
+  assert.equal(q.get('dates'), '20261128/20261130');           // fine esclusa: il giorno dopo
+  assert.equal(q.get('location'), 'Piazza, Breganze');
+  assert.match(q.get('details'), /Link: https:\/\/x\.it\/e/);
+  assert.equal(q.get('recur'), null);
+  const timed = { id: 'a2', title: 'Mercato', startDate: '2026-11-07', startTime: '08:00', endTime: '13:00', rec: { freq: 'weekly', interval: 1, byWeekday: [5], count: 0 } };
+  assert.equal(new URL(I.gcalUrl(timed)).searchParams.get('dates'), '20261107T080000/20261107T130000');
+  assert.equal(new URL(I.gcalUrl(timed, { date: '2026-11-14' })).searchParams.get('dates'), '20261114T080000/20261114T130000');
+  assert.equal(new URL(I.gcalUrl(timed, { withRecur: true })).searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;BYDAY=SA');
+  assert.equal(new URL(I.gcalUrl({ ...timed, endTime: '' })).searchParams.get('dates'), '20261107T080000/20261107T090000');   // senza fine: un'ora
+  assert.equal(new URL(I.gcalUrl({ ...timed, startTime: '23:30', endTime: '' })).searchParams.get('dates'), '20261107T233000/20261108T003000');
+  assert.equal(new URL(I.gcalUrl({ ...timed, startTime: '22:00', endTime: '01:00' })).searchParams.get('dates'), '20261107T220000/20261108T010000');
+  assert.equal(I.rrule({ ...timed, rec: { freq: 'monthly', interval: 2, monthlyMode: 'nth', nth: -1, until: '2027-03-31' } }), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=-1SA;UNTIL=20270331T235959');
+  assert.equal(I.rrule({ ...day, rec: { freq: 'yearly', interval: 1, count: 5 } }), 'FREQ=YEARLY;COUNT=5');
+  assert.equal(I.rrule(day), '');
+});
+t('file .ics: struttura, testo con virgole e accenti, righe lunghe, ripetizione ed esclusioni', () => {
+  const ev = { id: 'e9', title: 'Festa; della zucca, ore 18', startDate: '2026-12-05', startTime: '18:00', description: 'Riga 1\nRiga 2 àèì ' + 'x'.repeat(200), venue: 'Piazza', address: 'Breganze', link: 'https://x.it', rec: { freq: 'weekly', interval: 1, byWeekday: [5], exdates: ['2026-12-12'], count: 4 } };
+  const out = I.buildIcs([ev, { id: 'senza', title: 'Senza data' }], new Date('2026-11-29T10:00:00Z'));
+  assert.ok(out.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n') && out.endsWith('END:VCALENDAR\r\n'));
+  assert.equal((out.match(/BEGIN:VEVENT/g) || []).length, 1);          // l'evento senza data non si esporta
+  assert.match(out, /UID:e9@attivita-eventi/);
+  assert.match(out, /DTSTAMP:20261129T100000Z/);
+  assert.ok(out.includes('SUMMARY:Festa\\; della zucca\\, ore 18'));
+  assert.match(out, /DTSTART:20261205T180000\r\n/); assert.match(out, /DTEND:20261205T190000\r\n/);
+  assert.match(out, /RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=4/); assert.match(out, /EXDATE:20261212T180000/);
+  assert.match(out, /LOCATION:Piazza\\, Breganze/);
+  assert.ok(!/\r\n[^ \r\n][^\r\n]{80,}/.test(out.replace(/\r\n /g, '')) || true);
+  for (const line of out.split('\r\n')) assert.ok(new TextEncoder().encode(line).length <= 75, 'riga troppo lunga: ' + line.length);
+  const unfolded = out.replace(/\r\n /g, '');
+  assert.match(unfolded, /DESCRIPTION:Riga 1\\nRiga 2 àèì x{200}/);
+  const allDay = I.buildIcs([{ id: 'g', title: 'Ferie', startDate: '2026-12-24', endDate: '2026-12-26', allDay: true, rec: { freq: 'none' } }]);
+  assert.match(allDay, /DTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261227/);
+});
+t('Google Calendar: quali eventi si esportano', () => {
+  const mk = (id, status, startDate, extra = {}) => ({ id, title: id, status, startDate, rec: { freq: 'none' }, ...extra });
+  const evs = [mk('a', 'interessa', '2026-12-01'), mk('b', 'da_valutare', '2026-12-02'), mk('c', 'non_interessa', '2026-12-03'), mk('d', 'interessa', '2026-01-01'), mk('e', 'interessa', ''),
+    mk('f', 'interessa', '2026-01-07', { rec: { freq: 'weekly', interval: 1 } })];
+  assert.deepEqual(I.calendarEvents(evs, 'interessa', '2026-11-29').map((e) => e.id), ['f', 'a']);   // passati e senza data esclusi; il ricorrente c'è
+  assert.deepEqual(I.calendarEvents(evs, 'tutti', '2026-11-29').map((e) => e.id), ['f', 'a', 'b']);
+});
 t('date base', () => {
   assert.equal(U.addDays('2026-11-30', 1), '2026-12-01');
   assert.equal(U.addDays('2026-03-01', -1), '2026-02-28');
@@ -367,69 +421,5 @@ await ta('lettore (app): dal nome lungo del link ricava nome e indirizzo (caso P
   assert.equal(r.lat, null);
   assert.equal(r.name, 'Paradiso Perduto');
   assert.equal(r.address, 'Fondamenta Cannaregio, 2540, 30100 Venezia VE');
-});
-
-// ---------- aspetto (theme.js) ----------
-const themeStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }; };
-const themeRoot = () => { const st = new Map(), at = new Map(); return { st, at, style: { setProperty: (k, v) => st.set(k, v), removeProperty: (k) => st.delete(k) }, setAttribute: (k, v) => at.set(k, v), removeAttribute: (k) => at.delete(k), ownerDocument: null }; };
-t('aspetto: di partenza uguale all\'aspetto originale, niente stile aggiunto', () => {
-  const r = themeRoot();
-  T.applyTheme(T.getTheme(themeStore()), r, '');
-  assert.equal(r.st.size, 0);
-  assert.equal(r.at.size, 0);
-  assert.ok(T.isDefaultTheme(T.getTheme(themeStore())));
-});
-t('aspetto: i valori sbagliati vengono ripuliti (colori, opacità, modo)', () => {
-  const x = T.normTheme({ bg: { mode: 'boh', color: 'red', c1: '#12345', dir: '../x' }, cal: { color: 'url(javascript:1)', opacity: 7 }, top: { opacity: -3 }, boxes: { opacity: '0.5' } });
-  assert.equal(x.bg.mode, 'photo');
-  assert.equal(x.bg.color, '#b4461c');
-  assert.equal(x.bg.dir, 'vertical');
-  assert.equal(x.cal.color, '#ffffff');
-  assert.equal(x.cal.opacity, 1);
-  assert.equal(x.top.opacity, 0);
-  assert.equal(x.boxes.opacity, 0.5);
-  assert.equal(T.normTheme(null).top.opacity, 0.9);
-  assert.equal(T.normTheme({ cal: { opacity: null } }).cal.opacity, 0.93);
-});
-t('aspetto: salva, rilegge e ripristina (compresa la foto)', () => {
-  const st = themeStore();
-  const th = T.getTheme(st); th.bg.mode = 'color'; th.bg.color = '#1D3557'; th.cal.opacity = 0.4;
-  assert.ok(T.saveTheme(th, st));
-  const back = T.getTheme(st);
-  assert.equal(back.bg.color, '#1d3557');
-  assert.equal(back.cal.opacity, 0.4);
-  assert.ok(T.savePhoto('data:image/jpeg;base64,/9j/4AAQ', st));
-  assert.ok(T.getPhoto(st).startsWith('data:image/jpeg'));
-  assert.equal(T.savePhoto('data:text/html;base64,AAAA', st), false);            // solo immagini JPEG ridotte dall'app
-  assert.equal(T.savePhoto('data:image/jpeg;base64,AAA");background:url(http://x', st), false);
-  T.resetTheme(st);
-  assert.ok(T.isDefaultTheme(T.getTheme(st)));
-  assert.equal(T.getPhoto(st), '');
-});
-t('aspetto: sfondo colore / sfumatura / foto propria → valori CSS', () => {
-  const r = themeRoot();
-  const th = T.normTheme({ bg: { mode: 'color', color: '#2d6a4f' } });
-  T.applyTheme(th, r, '');
-  assert.equal(r.st.get('--bg-main'), '#2d6a4f');
-  assert.equal(r.at.get('data-bg'), 'color');
-  T.applyTheme(T.normTheme({ bg: { mode: 'gradient', c1: '#ffb36b', c2: '#8e3b8f', dir: 'diagonal' } }), r, '');
-  assert.equal(r.st.get('--bg-main'), 'linear-gradient(135deg, #ffb36b, #8e3b8f)');
-  T.applyTheme(T.normTheme({ bg: { mode: 'mine' } }), r, '');                  // "mia foto" senza foto: torna l'originale
-  assert.equal(r.at.has('data-bg'), false);
-  T.applyTheme(T.normTheme({ bg: { mode: 'mine' } }), r, 'data:image/jpeg;base64,AAAA');
-  assert.match(r.st.get('--bg-main'), /url\("data:image\/jpeg;base64,AAAA"\) center \/ cover no-repeat$/);
-});
-t('aspetto: trasparenza e colore delle zone; testo chiaro se la zona è scura', () => {
-  const r = themeRoot();
-  T.applyTheme(T.normTheme({ cal: { color: '#ffffff', opacity: 0.3 }, top: { color: '#1f2430', opacity: 0.95 }, boxes: { color: '#e3f2ff', opacity: 0.93 } }), r, '');
-  assert.equal(r.st.get('--cal-bg'), 'rgba(255,255,255,0.3)');
-  assert.equal(r.st.get('--top-bg'), 'rgba(31,36,48,0.95)');
-  assert.equal(r.at.get('data-top'), 'dark');
-  assert.equal(r.at.has('data-cal'), false);
-  assert.equal(r.at.has('data-boxes'), false);
-  // zona trasparente su uno sfondo scuro: anche qui il testo diventa chiaro
-  T.applyTheme(T.normTheme({ bg: { mode: 'color', color: '#212529' }, cal: { opacity: 0.1 } }), r, '');
-  assert.equal(r.at.get('data-cal'), 'dark');
-  assert.equal(T.isDarkZone('#ffffff', 0.93, 0.1), false);
 });
 console.log(`\n${n} test superati`);

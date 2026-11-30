@@ -1,4 +1,5 @@
 // forms.js — moduli (luogo, evento, viaggio) e schede di dettaglio.
+import { calButtons } from './calui.js';
 import { el, clear, openSheet, toast, confirmDialog, chip, field, select, thumbBlock } from './ui.js';
 import * as U from './util.js';
 import { geocodePlace, reverseGeocode, getPosition } from './geo.js';
@@ -250,9 +251,8 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
   let sh;
   const name = text(d.name, 'Nome del luogo');
   const cat = catPicker(d.category, U.CAT_KEYS);
-  const status = statusSelect(d.status);
-  // un semplice segnaposto (categoria Luoghi) non va "valutato": se lo stato è ancora quello di partenza passa a "Mi interessa"
-  cat.node.addEventListener('change', () => { if (cat.value === 'luoghi' && status.value === 'da_valutare') status.value = 'interessa'; });
+  // i luoghi non si "valutano": o sono da fare o sono già fatti (se non servono più si eliminano)
+  const status = select([['interessa', '📌 Da fare / da tenere'], ['fatto', '✓ Fatto / visitato']], U.placeState(d) === 'fatto' ? 'fatto' : 'interessa');
   const loc = locationBlock(ctx, d, () => name.value, () => sh);
   const link = el('input', { type: 'url', value: d.link, placeholder: 'https://…', autocomplete: 'off' });
   const phone = text(d.phone, 'Telefono');
@@ -329,6 +329,8 @@ export function openEventDetail(ctx, id, occDate) {
     if (Number.isFinite(ev.lat)) acts.push(el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: `https://www.openstreetmap.org/?mlat=${ev.lat}&mlon=${ev.lng}#map=17/${ev.lat}/${ev.lng}`, text: '↗ Apri in OpenStreetMap' }));
     acts.push(shareButton({ title: ev.venue || ev.title, address: ev.address, lat: ev.lat, lng: ev.lng }));
     out.push(el('div', { class: 'seg' }, acts));
+    const cal = calButtons(ev, occDate);
+    if (cal.length) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Calendario di Google' }), el('div', { class: 'seg' }, cal), el('div', { class: 'hint', text: 'Si apre il tuo Google Calendar con l\'evento già compilato: tocca Salva. Ognuno lo fa con il proprio account.' })));
     if (ev.rec && ev.rec.freq !== 'none' && occDate) {
       out.push(el('button', { type: 'button', class: 'btn small', text: `Salta solo questa data (${U.formatDateIt(occDate, false)})`, onclick: async () => {
         if (await confirmDialog('Questa data verrà tolta dal calendario; le altre restano.', { ok: 'Salta questa data' })) {
@@ -359,7 +361,7 @@ export function openPlaceDetail(ctx, id) {
     const tel = telHref(p.phone);
     const out = [
       el('div', null, el('span', { class: `tag cat-${U.CATEGORIES[p.category] ? p.category : 'attivita'}`, text: `${catOf(p.category).icon} ${catOf(p.category).label}` })),
-      statusChips(p.status, (k) => ctx.setStatus('places', p, k)),
+      el('div', { class: 'seg' }, chip('✓ Fatto / visitato', U.placeState(p) === 'fatto', () => ctx.setStatus('places', p, U.placeState(p) === 'fatto' ? 'interessa' : 'fatto'), 'st-fatto')),
       kv([['Indirizzo', p.address], ['Distanza', km != null ? `${km < 10 ? km.toFixed(1) : Math.round(km)} km da casa (in linea d'aria)` : ''], ['Orari', p.hours], ['Prezzo', p.price],
         ['Telefono', tel ? el('a', { href: tel, text: p.phone }) : p.phone], ['Il tuo voto', p.rating ? '★'.repeat(Math.round(p.rating)) : ''], ['Viaggio', tripName]]),
     ];
