@@ -6,6 +6,8 @@ import { RESOLVER_CODE } from './resolvercode.js';
 import { isResolverUrl, pingResolver, resolveMapsLink } from './mapsresolver.js';
 import { geocode, getPosition, reverseGeocode } from './geo.js';
 import { cloudConfigured, isLocalOnlyChosen, setLocalOnly } from './store.js';
+import { openLookSettings } from './look.js';
+import { openCalExport } from './calui.js';
 import { APP_VERSION, APP_DATE, CHANGELOG } from './version.js';
 
 const KEY = 'ae.settings';
@@ -208,7 +210,15 @@ export function openSettings({ store, onChanged }) {
 
   const news = el('details', { class: 'fold' }, el('summary', { text: 'Novità delle versioni' }),
     ...CHANGELOG.map((c) => el('div', null, el('div', { class: 'sub', text: `Versione ${c.v} · ${c.d}` }), el('ul', { class: 'news' }, c.items.map((t) => el('li', { text: t }))))));
-  append2(body, accBox, homeBox, resBox, claudeBox, backupBox,
+  const lookBox = el('div', { class: 'field' },
+    el('div', { class: 'lbl', text: 'Aspetto' }),
+    el('div', { class: 'hint', text: 'Cambia lo sfondo (la tua foto, un colore pieno o una sfumatura), la trasparenza del calendario e dei riquadri, il colore della barra in alto e della fascia in basso.' }),
+    el('button', { class: 'btn', type: 'button', text: '🎨 Cambia l\'aspetto dell\'app', onclick: () => openLookSettings({}) }));
+  const calBox = el('div', { class: 'field' },
+    el('div', { class: 'lbl', text: 'Calendario di Google' }),
+    el('div', { class: 'hint', text: 'Ogni persona può mandare gli eventi con una data al proprio Google Calendar, dal proprio telefono e con il proprio account. Per un solo evento: aprilo e tocca "Aggiungi a Google Calendar". Qui li esporti tutti insieme.' }),
+    el('button', { class: 'btn', type: 'button', text: '📆 Esporta gli eventi in Google Calendar', onclick: () => openCalExport(store) }));
+  append2(body, lookBox, calBox, accBox, homeBox, resBox, claudeBox, backupBox,
     el('div', { class: 'hint', text: `Versione ${APP_VERSION} (${APP_DATE}) · progetto sincronizzazione: ${FIREBASE_CONFIG.projectId || 'non collegato'}${isLocalOnlyChosen() ? ' (disattivata)' : ''}` }), news);
 
   const sh = openSheet({ title: 'Impostazioni', body });

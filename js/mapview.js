@@ -39,7 +39,7 @@ export function loadLeaflet() {
 }
 
 const catKey = (c) => (CATEGORIES[c] ? c : 'attivita');
-const stKey = (s) => (STATUSES[s] ? s : 'da_valutare');
+const stKey = (s) => (STATUSES[s] || s === 'attivo' ? s : 'da_valutare');
 
 function pinElement(item) {
   const c = catKey(item.category), s = stKey(item.status);
