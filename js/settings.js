@@ -7,6 +7,7 @@ import { isResolverUrl, pingResolver, resolveMapsLink } from './mapsresolver.js'
 import { geocode, getPosition, reverseGeocode } from './geo.js';
 import { cloudConfigured, isLocalOnlyChosen, setLocalOnly } from './store.js';
 import { openLookSettings } from './look.js';
+import * as W from './where.js';
 import { openCalExport } from './calui.js';
 import { APP_VERSION, APP_DATE, CHANGELOG } from './version.js';
 
@@ -88,7 +89,13 @@ export function openSettings({ store, onChanged }) {
   const renderHome = () => {
     clear(homeBox);
     const h = getHome();
-    homeBox.append(el('div', { class: 'lbl', text: 'Posizione di casa (resta solo su questo telefono)' }));
+    const gpsOn = el('input', { type: 'checkbox', checked: W.gpsEnabled(), style: { width: '22px', height: '22px', minHeight: 0 } });
+    gpsOn.addEventListener('change', () => { W.setGpsEnabled(gpsOn.checked); onChanged(); setTimeout(renderHome, 400); });
+    const gst = { ok: 'GPS attivo: i km sono calcolati da dove ti trovi adesso.', waiting: 'Cerco la tua posizione… se il telefono chiede il permesso, tocca "Consenti".', denied: 'Il permesso per la posizione è negato: per ora i km sono da casa. Consentilo dalle impostazioni del sito (icona accanto all\'indirizzo, o Impostazioni di Android › App › Chrome › Autorizzazioni › Posizione).', unavailable: 'Posizione non disponibile adesso: per ora i km sono da casa.', off: 'GPS spento per le distanze: i km sono da casa.', idle: '' }[W.gpsStatus()] || '';
+    homeBox.append(el('div', { class: 'lbl', text: 'Distanze (km)' }),
+      el('label', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, gpsOn, 'Calcola i km dalla mia posizione attuale (GPS)'),
+      el('div', { class: 'hint', text: `${gst} Luoghi ed eventi si aggiornano da soli quando ti sposti e quando riapri l'app. La posizione resta solo su questo telefono.` }));
+    homeBox.append(el('div', { class: 'lbl', text: 'Posizione di casa (resta solo su questo telefono; serve se il GPS non c\'è)' }));
     homeBox.append(el('div', { text: h ? (h.name || `${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}`) : 'Non impostata — serve per il filtro "distanza da casa".' }));
     const inp = el('input', { type: 'search', placeholder: 'Cerca un indirizzo (es. Breganze)' });
     const res = el('div', { class: 'menu-list' });

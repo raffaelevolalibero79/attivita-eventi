@@ -3,9 +3,15 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.11.0';
-export const APP_DATE = '2026-11-29';
+export const APP_VERSION = '1.12.0';
+export const APP_DATE = '2026-12-01';
 export const CHANGELOG = [
+  { v: '1.12.0', d: '2026-12-01', items: [
+    'Nei riquadri Attività, Da vedere e Mangiare i luoghi sono in ordine di distanza: il più vicino in alto (quelli già "fatti" restano in fondo).',
+    'I km ora si calcolano dalla posizione GPS in cui ti trovi adesso e si aggiornano da soli quando ti sposti o riapri l\'app. Se il GPS è spento o negato si usa la posizione di casa. In Impostazioni c\'è l\'interruttore.',
+    'I km compaiono anche sugli eventi (se hanno un posto sulla mappa), nelle righe e nella scheda. Gli eventi restano in ordine di data dentro ai riquadri.',
+    'Anche il filtro "Entro N km" usa la posizione attuale.',
+  ] },
   { v: '1.11.0', d: '2026-11-29', items: [
     'Solo gli eventi passano da "Da valutare" (⭐ / ✕). Attività, Da vedere e Mangiare vanno direttamente nel loro riquadro, senza stellina e X: se non servono più si eliminano dalla scheda. Nella scheda di un luogo resta solo "Fatto / visitato". I luoghi che prima erano in "Da valutare" ora sono nel loro riquadro.',
     'Nel nuovo evento (e nella modifica) ora si può scegliere anche la categoria "Eventi".',

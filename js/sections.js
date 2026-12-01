@@ -6,6 +6,7 @@
 //   • il calendario mostra sempre tutti gli eventi che hanno una data.
 import { el, clear } from './ui.js';
 import * as U from './util.js';
+import * as W from './where.js';
 import { openCalExport } from './calui.js';
 
 const cat = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
@@ -31,6 +32,7 @@ export function eventRow(occ, { onOpen, onStatus, isNew }) {
   const where = [ev.venue, ev.address].filter(Boolean).join(', ');
   const rec = U.describeRecurrence(ev.rec, ev.startDate);
   const tags = [el('span', { class: 'tag', text: `${cat(ev.category).icon} ${cat(ev.category).label}` })];
+  { const km = W.distanceKm(ev); if (km != null) tags.push(el('span', { class: 'tag', text: W.kmText(km) })); }
   if (rec) tags.push(el('span', { class: 'tag', text: '↻ ricorrente' }));
   if (ev.hasThumb) tags.push(el('span', { class: 'tag', text: '📷 locandina' }));
   if (isNew && isNew(ev)) tags.unshift(el('span', { class: 'tag new', text: `🆕 nuovo · ${ev.by}` }));
@@ -43,9 +45,9 @@ export function eventRow(occ, { onOpen, onStatus, isNew }) {
 }
 
 export function placeRow(p, { onOpen, onStatus, home, isNew }) {
-  const km = home && Number.isFinite(p.lat) ? U.haversineKm(home, p) : null;
+  const km = W.distanceKm(p);
   const tags = [el('span', { class: 'tag', text: `${cat(p.category).icon} ${cat(p.category).label}` })];
-  if (km != null) tags.push(el('span', { class: 'tag', text: `${km < 10 ? km.toFixed(1) : Math.round(km)} km da casa` }));
+  if (km != null) tags.push(el('span', { class: 'tag', text: W.kmText(km) }));
   const ps = U.placeState(p);
   if (ps !== 'attivo') tags.push(el('span', { class: 'tag', text: U.STATUSES[ps].short }));
   if (isNew && isNew(p)) tags.unshift(el('span', { class: 'tag new', text: `🆕 nuovo · ${p.by}` }));
@@ -133,7 +135,7 @@ export function createSections(host, ctx) {
     if (!events.length) return [empty('Qui finiscono gli eventi che segni con ✕. Se cambi idea, tocca ⭐ o di nuovo ✕ per rimetterli in "Da valutare".')];
     return events.map((o) => eventRow(o, evH()));
   }
-  const placeOrder = (a, b) => (U.placeState(a) === 'fatto') - (U.placeState(b) === 'fatto') || a.name.localeCompare(b.name, 'it');   // i "fatto" in fondo
+  const placeOrder = (a, b) => (U.placeState(a) === 'fatto') - (U.placeState(b) === 'fatto') || W.byDistance(a, b);   // più vicini prima (dalla posizione attuale, altrimenti da casa); i "fatto" in fondo
   // "Attività": i luoghi di tipo attività + i segnaposto semplici (categoria "Eventi")
   function pinItems(data) {
     return data.fPlaces.filter((p) => isPin(p.category) || isOther(p.category)).sort(placeOrder);

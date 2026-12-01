@@ -12,6 +12,7 @@ import { openSettings, getHome, getSettings, statusText } from './settings.js';
 import { getPosition, reverseGeocode } from './geo.js';
 import { initEditTools } from './edittools.js';
 import { applyLook } from './look.js';
+import * as W from './where.js';
 
 applyLook();   // sfondo e colori scelti in Impostazioni › Aspetto, subito all'apertura
 
@@ -74,14 +75,14 @@ async function main() {
   function applyFilters() {
     stale = false;
     const s = store.state;
-    const home = getHome();
+    const origin = W.getOrigin();      // posizione attuale (GPS) oppure casa
     const q = filters.q.trim().toLowerCase();
     const okCat = (x) => filters.cats.includes(x.category);
     const okSt = (x) => filters.status === 'all' || x.status === filters.status;
     // i luoghi non hanno gli stati "da valutare" ecc.: il filtro vale per loro solo con "Fatto"
     const okStP = (p) => filters.status === 'all' || (filters.status === 'fatto' ? p.status === 'fatto' : true);
     const okTrip = (x) => !filters.trip || x.tripId === filters.trip;
-    const okKm = (x) => !filters.km || !home || (Number.isFinite(x.lat) && U.haversineKm(home, x) <= filters.km);
+    const okKm = (x) => !filters.km || !origin || (Number.isFinite(x.lat) && U.haversineKm(origin, x) <= filters.km);
     const okQ = (hay) => !q || hay.includes(q);
     data = {
       allEvents: s.events, allPlaces: s.places, trips: s.trips,
@@ -198,10 +199,10 @@ async function main() {
     if (filters.more) {
       const st = select([['all', 'Tutti gli stati'], ...U.STATUS_KEYS.map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`])], filters.status);
       st.addEventListener('change', () => { filters.status = st.value; saveFilters(filters); renderFilters(); refresh(); });
-      const km = select([['0', 'Qualsiasi distanza'], ...[5, 10, 25, 50, 100, 250].map((n) => [String(n), `Entro ${n} km da casa`])], String(filters.km));
+      const km = select([['0', 'Qualsiasi distanza'], ...[5, 10, 25, 50, 100, 250].map((n) => [String(n), `Entro ${n} km da ${W.originLabel()}`])], String(filters.km));
       km.addEventListener('change', () => {
         filters.km = +km.value;
-        if (filters.km && !getHome()) { toast('Imposta prima la posizione di casa dalle Impostazioni.', 'error'); filters.km = 0; }
+        if (filters.km && !W.getOrigin()) { toast('Attiva il GPS o imposta la posizione di casa dalle Impostazioni.', 'error'); filters.km = 0; }
         saveFilters(filters); renderFilters(); refresh();
       });
       const tr = select([['', 'Tutti i viaggi'], ...data.trips.map((t) => [t.id, `🧳 ${t.name}`])], filters.trip);
@@ -267,6 +268,20 @@ async function main() {
   renderFilters();
   applyFilters();
   refresh();
+
+  // distanze dalla posizione attuale: si aggiornano da sole quando ti sposti e quando riapri l'app
+  let warnedGps = false;
+  W.initWhere({
+    getHome,
+    onChange: () => {
+      refresh(); renderFilters();
+      const st = W.gpsStatus();
+      if ((st === 'denied' || st === 'unavailable') && !warnedGps) {
+        warnedGps = true;
+        toast(W.getOrigin() ? 'Il GPS non è disponibile: le distanze sono calcolate da casa.' : 'Il GPS non è disponibile: attiva la posizione del telefono per vedere i km.', 'error');
+      }
+    },
+  });
 
   // ---------- link o testo condiviso verso l'app ("Condividi" → Attività ed eventi) ----------
   const params = new URLSearchParams(location.search);

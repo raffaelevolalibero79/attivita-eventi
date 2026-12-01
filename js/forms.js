@@ -4,6 +4,7 @@ import { el, clear, openSheet, toast, confirmDialog, chip, field, select, thumbB
 import * as U from './util.js';
 import { geocodePlace, reverseGeocode, getPosition } from './geo.js';
 import { eventRow, placeRow } from './sections.js';
+import * as W from './where.js';
 import { shareButton, sharePacking } from './share.js';
 
 const catOf = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
@@ -320,7 +321,7 @@ export function openEventDetail(ctx, id, occDate) {
     const out = [
       el('div', null, el('span', { class: `tag cat-${U.CATEGORIES[ev.category] ? ev.category : 'attivita'}`, text: `${catOf(ev.category).icon} ${catOf(ev.category).label}` })),
       statusChips(ev.status, (k) => ctx.setStatus('events', ev, k)),
-      kv([['Quando', when], ['Ripetizione', rec], ['Dove', [ev.venue, ev.address].filter(Boolean).join('\n')], ['Prezzo', ev.price], ['Organizzatore', ev.organizer], ['Contatti', ev.contacts], ['Viaggio', tripName]]),
+      kv([['Quando', when], ['Ripetizione', rec], ['Dove', [ev.venue, ev.address].filter(Boolean).join('\n')], ['Distanza', W.distanceKm(ev) != null ? W.kmText(W.distanceKm(ev), true) : ''], ['Prezzo', ev.price], ['Organizzatore', ev.organizer], ['Contatti', ev.contacts], ['Viaggio', tripName]]),
     ];
     if (ev.description) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Descrizione' }), el('div', { text: ev.description, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
     if (ev.notes) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Note personali' }), el('div', { text: ev.notes, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
@@ -357,12 +358,12 @@ export function openPlaceDetail(ctx, id) {
   if (!get()) return null;
   const render = (p, sh) => {
     const tripName = (ctx.data().trips.find((t) => t.id === p.tripId) || {}).name;
-    const km = ctx.home() && Number.isFinite(p.lat) ? U.haversineKm(ctx.home(), p) : null;
+    const km = W.distanceKm(p);
     const tel = telHref(p.phone);
     const out = [
       el('div', null, el('span', { class: `tag cat-${U.CATEGORIES[p.category] ? p.category : 'attivita'}`, text: `${catOf(p.category).icon} ${catOf(p.category).label}` })),
       el('div', { class: 'seg' }, chip('✓ Fatto / visitato', U.placeState(p) === 'fatto', () => ctx.setStatus('places', p, U.placeState(p) === 'fatto' ? 'interessa' : 'fatto'), 'st-fatto')),
-      kv([['Indirizzo', p.address], ['Distanza', km != null ? `${km < 10 ? km.toFixed(1) : Math.round(km)} km da casa (in linea d'aria)` : ''], ['Orari', p.hours], ['Prezzo', p.price],
+      kv([['Indirizzo', p.address], ['Distanza', km != null ? W.kmText(km, true) : ''], ['Orari', p.hours], ['Prezzo', p.price],
         ['Telefono', tel ? el('a', { href: tel, text: p.phone }) : p.phone], ['Il tuo voto', p.rating ? '★'.repeat(Math.round(p.rating)) : ''], ['Viaggio', tripName]]),
     ];
     if (p.description) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Descrizione' }), el('div', { text: p.description, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
