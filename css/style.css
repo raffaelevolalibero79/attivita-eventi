@@ -271,3 +271,17 @@ ol.steps { margin: 8px 0 10px 20px; padding: 0; font-size: 14px; line-height: 1.
 .lk-sw { display: flex; flex-wrap: wrap; gap: 8px; }
 .lk-dot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; }
 a.btn { text-decoration: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+
+/* sottosezioni dentro ai riquadri */
+.subnew { align-self: flex-start; }
+details.subsec { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.55); overflow: hidden; flex: none; }
+details.subsec > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; min-height: 48px; font-weight: 700; cursor: pointer; color: #2a2320; }
+details.subsec > summary::-webkit-details-marker { display: none; }
+details.subsec > summary::after { content: '▾'; margin-left: 2px; color: var(--muted); }
+details.subsec[open] > summary::after { content: '▴'; }
+.subname { flex: 1; overflow-wrap: anywhere; }
+.subtools-btn { min-width: 44px; min-height: 40px; font-size: 20px; line-height: 1; }
+.subbody { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 10px; }
+.sublabel { font-size: 13px; font-weight: 700; color: var(--sec-text); padding: 4px 2px 0; }
+.subpicks { max-height: 45vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 0 8px; }
+.subpick + .subpick { border-top: 1px solid var(--line); }
