@@ -509,6 +509,7 @@ export function sanitizeDoc(coll, o) {
       rating: num(o.rating, 0, 5) || 0,
       notes: cap(o.notes, 4000),
       tripId: cap(o.tripId, 40),
+      sub: cap(String(o.sub == null ? '' : o.sub).replace(/\s+/g, ' ').trim(), 40),
       hasThumb: !!o.hasThumb,
     };
   }
@@ -534,6 +535,7 @@ export function sanitizeDoc(coll, o) {
       contacts: cap(o.contacts, 300),
       notes: cap(o.notes, 4000),
       tripId: cap(o.tripId, 40),
+      sub: cap(String(o.sub == null ? '' : o.sub).replace(/\s+/g, ' ').trim(), 40),
       source: oneOf(o.source, ['manuale', 'foto', 'testo', 'link', 'condivisione'], 'manuale'),
       hasThumb: !!o.hasThumb,
     };

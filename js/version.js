@@ -3,9 +3,14 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.12.0';
-export const APP_DATE = '2026-12-01';
+export const APP_VERSION = '1.13.0';
+export const APP_DATE = '2026-12-03';
 export const CHANGELOG = [
+  { v: '1.13.0', d: '2026-12-03', items: [
+    'Sottosezioni dentro ai riquadri (Prossimi eventi, Da valutare, Attività, Da vedere, Mangiare, Non mi interessa): in ogni riquadro il pulsante "＋ Nuova sottosezione" crea un gruppo (es. "Pizzerie" in Mangiare) e ci metti dentro gli elementi che vuoi.',
+    'Il pulsante ⋯ accanto al nome di una sottosezione la rinomina, sposta gli elementi o la elimina (gli elementi non si cancellano). Nelle schede di luoghi ed eventi c\'è il nuovo campo "Sottosezione".',
+    'Dentro ogni sottosezione restano l\'ordine per distanza (luoghi) e per data (eventi). Si sincronizzano tra i due telefoni.',
+  ] },
   { v: '1.12.0', d: '2026-12-01', items: [
     'Nei riquadri Attività, Da vedere e Mangiare i luoghi sono in ordine di distanza: il più vicino in alto (quelli già "fatti" restano in fondo).',
     'I km ora si calcolano dalla posizione GPS in cui ti trovi adesso e si aggiornano da soli quando ti sposti o riapri l\'app. Se il GPS è spento o negato si usa la posizione di casa. In Impostazioni c\'è l\'interruttore.',

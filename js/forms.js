@@ -5,6 +5,7 @@ import * as U from './util.js';
 import { geocodePlace, reverseGeocode, getPosition } from './geo.js';
 import { eventRow, placeRow } from './sections.js';
 import * as W from './where.js';
+import { subField } from './subsec.js';
 import { shareButton, sharePacking } from './share.js';
 
 const catOf = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
@@ -161,6 +162,7 @@ export function openEventForm(ctx, draft = {}, { isNew = true, thumb = null, not
   const desc = area(d.description, 'Descrizione completa: programma, ospiti, cosa portare…', 8);
   const notes = area(d.notes, 'Note personali', 3);
   const trip = tripSelect(ctx, d.tripId);
+  const subF = subField(ctx.data().allEvents, d.sub);
   const rec = recurrenceEditor(d.rec, () => sDate.value);
   const thumbBox = el('div');
   const noteBox = el('div');
@@ -203,7 +205,7 @@ export function openEventForm(ctx, draft = {}, { isNew = true, thumb = null, not
 
   const body = [
     autoBtns, noteBox, thumbBox,
-    field('Titolo *', title), field('Categoria', cat.node), field('Stato', status),
+    field('Titolo *', title), field('Categoria', cat.node), field('Stato', status), subF.node,
     el('div', { class: 'grid2' }, field('Data di inizio', sDate), field('Data di fine (se più giorni)', eDate)),
     el('label', { class: 'chk' }, allDay, el('span', { text: 'Tutto il giorno' })), timeRow,
     rec.node,
@@ -221,7 +223,7 @@ export function openEventForm(ctx, draft = {}, { isNew = true, thumb = null, not
       title: title.value, category: cat.value, status: status.value, description: desc.value, notes: notes.value,
       startDate: sDate.value, startTime: allDay.checked ? '' : sTime.value, endDate: eDate.value, endTime: allDay.checked ? '' : eTime.value, allDay: allDay.checked,
       rec: rec.get(), venue: venue.value, address: loc.addr.value, lat: loc.geo.lat, lng: loc.geo.lng,
-      link: link.value, price: price.value, organizer: organizer.value, contacts: contacts.value, tripId: trip.value,
+      link: link.value, price: price.value, organizer: organizer.value, contacts: contacts.value, tripId: trip.value, sub: subF.value,
       source: draft.source || 'manuale', hasThumb: !!state.thumb || !!draft.hasThumb,
     });
     ctx.store.put('events', doc);
@@ -263,15 +265,16 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
   const desc = area(d.description, 'Descrizione completa: cosa c\'è, cosa provare, consigli…', 8);
   const notes = area(d.notes, 'Note personali', 3);
   const trip = tripSelect(ctx, d.tripId);
+  const subF = subField(ctx.data().allPlaces, d.sub);
   const noteBox = note ? el('div', { class: 'warn', text: note }) : null;
-  const body = [noteBox, field('Nome *', name), field('Categoria', cat.node), field('Stato', status), loc.node, field('Link / sito', link), field('Telefono', phone), field('Orari di apertura', hours), field('Prezzo', price), field('Il tuo voto', rating), field('Descrizione', desc), field('Note personali', notes), field('Viaggio', trip)];
+  const body = [noteBox, field('Nome *', name), field('Categoria', cat.node), field('Stato', status), subF.node, loc.node, field('Link / sito', link), field('Telefono', phone), field('Orari di apertura', hours), field('Prezzo', price), field('Il tuo voto', rating), field('Descrizione', desc), field('Note personali', notes), field('Viaggio', trip)];
   const save = () => {
     if (!name.value.trim()) { toast('Scrivi il nome.', 'error'); name.focus(); return; }
     if (link.value.trim() && !U.safeUrl(link.value)) { toast('Il link non è valido (deve iniziare con https://).', 'error'); return; }
     const doc = U.sanitizeDoc('places', {
       ...(isNew ? {} : draft), id: draft.id, createdAt: draft.createdAt,
       name: name.value, category: cat.value, status: status.value, description: desc.value, notes: notes.value, address: loc.addr.value,
-      lat: loc.geo.lat, lng: loc.geo.lng, link: link.value, phone: phone.value, hours: hours.value, price: price.value, rating: +rating.value, tripId: trip.value,
+      lat: loc.geo.lat, lng: loc.geo.lng, link: link.value, phone: phone.value, hours: hours.value, price: price.value, rating: +rating.value, tripId: trip.value, sub: subF.value,
     });
     ctx.store.put('places', doc);
     dirty = false; sh.forceClose();
@@ -321,7 +324,7 @@ export function openEventDetail(ctx, id, occDate) {
     const out = [
       el('div', null, el('span', { class: `tag cat-${U.CATEGORIES[ev.category] ? ev.category : 'attivita'}`, text: `${catOf(ev.category).icon} ${catOf(ev.category).label}` })),
       statusChips(ev.status, (k) => ctx.setStatus('events', ev, k)),
-      kv([['Quando', when], ['Ripetizione', rec], ['Dove', [ev.venue, ev.address].filter(Boolean).join('\n')], ['Distanza', W.distanceKm(ev) != null ? W.kmText(W.distanceKm(ev), true) : ''], ['Prezzo', ev.price], ['Organizzatore', ev.organizer], ['Contatti', ev.contacts], ['Viaggio', tripName]]),
+      kv([['Quando', when], ['Ripetizione', rec], ['Dove', [ev.venue, ev.address].filter(Boolean).join('\n')], ['Distanza', W.distanceKm(ev) != null ? W.kmText(W.distanceKm(ev), true) : ''], ['Prezzo', ev.price], ['Organizzatore', ev.organizer], ['Contatti', ev.contacts], ['Sottosezione', ev.sub], ['Viaggio', tripName]]),
     ];
     if (ev.description) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Descrizione' }), el('div', { text: ev.description, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
     if (ev.notes) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Note personali' }), el('div', { text: ev.notes, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
@@ -364,7 +367,7 @@ export function openPlaceDetail(ctx, id) {
       el('div', null, el('span', { class: `tag cat-${U.CATEGORIES[p.category] ? p.category : 'attivita'}`, text: `${catOf(p.category).icon} ${catOf(p.category).label}` })),
       el('div', { class: 'seg' }, chip('✓ Fatto / visitato', U.placeState(p) === 'fatto', () => ctx.setStatus('places', p, U.placeState(p) === 'fatto' ? 'interessa' : 'fatto'), 'st-fatto')),
       kv([['Indirizzo', p.address], ['Distanza', km != null ? W.kmText(km, true) : ''], ['Orari', p.hours], ['Prezzo', p.price],
-        ['Telefono', tel ? el('a', { href: tel, text: p.phone }) : p.phone], ['Il tuo voto', p.rating ? '★'.repeat(Math.round(p.rating)) : ''], ['Viaggio', tripName]]),
+        ['Telefono', tel ? el('a', { href: tel, text: p.phone }) : p.phone], ['Il tuo voto', p.rating ? '★'.repeat(Math.round(p.rating)) : ''], ['Sottosezione', p.sub], ['Viaggio', tripName]]),
     ];
     if (p.description) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Descrizione' }), el('div', { text: p.description, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
     if (p.notes) out.push(el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Note personali' }), el('div', { text: p.notes, style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));

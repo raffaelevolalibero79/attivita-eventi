@@ -7,6 +7,7 @@
 import { el, clear } from './ui.js';
 import * as U from './util.js';
 import * as W from './where.js';
+import { renderWithSubs } from './subsec.js';
 import { openCalExport } from './calui.js';
 
 const cat = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
@@ -76,8 +77,8 @@ export function createSections(host, ctx) {
     { id: 'next', title: '📅 Prossimi eventi', build: buildNext, count: (d) => nextOccs(d).length },
     { id: 'eval', title: '❔ Da valutare', build: buildEval, count: (d) => evalItems(d).events.length },
     { id: 'places', title: '🎯 Attività', build: buildPins, count: (d) => pinItems(d).length },
-    { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere". Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.'), count: (d) => placesOf(d, isSee).length },
-    { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare. Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.'), count: (d) => placesOf(d, isEat).length },
+    { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere". Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.', 'see'), count: (d) => placesOf(d, isSee).length },
+    { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare. Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.', 'eat'), count: (d) => placesOf(d, isEat).length },
     { id: 'no', title: '🚫 Non mi interessa', build: buildNo, count: (d) => noItems(d).events.length },
     { id: 'trips', title: '🧳 Viaggi', build: buildTrips, count: (d) => d.trips.length },
   ];
@@ -117,12 +118,12 @@ export function createSections(host, ctx) {
     const occ = nextOccs(data);
     const tools = el('button', { class: 'btn small', type: 'button', text: '📆 Esporta in Google Calendar', onclick: () => openCalExport(ctx.store) });
     if (!occ.length) return [empty('Nessun evento che ti interessa. Segna ⭐ un evento in "Da valutare" e arriva qui.'), tools];
-    return [tools, ...occ.map((o) => eventRow(o, evH()))];
+    return [tools, ...renderWithSubs({ secId: 'next', entries: occ, renderEntry: (o) => eventRow(o, evH()), store: ctx.store })];
   }
   function buildEval(data) {
     const { events } = evalItems(data);
     if (!events.length) return [empty('Nessun evento da valutare: bel lavoro! 🎉')];
-    return [el('div', { class: 'hint', text: 'Tocca ⭐ se ti interessa o ✕ se non ti interessa: in questo modo l\'evento esce da questo elenco.' }), ...events.map((o) => eventRow(o, evH()))];
+    return [el('div', { class: 'hint', text: 'Tocca ⭐ se ti interessa o ✕ se non ti interessa: in questo modo l\'evento esce da questo elenco.' }), ...renderWithSubs({ secId: 'eval', entries: events, renderEntry: (o) => eventRow(o, evH()), store: ctx.store })];
   }
   function noItems(data) {
     const t = today();
@@ -133,7 +134,7 @@ export function createSections(host, ctx) {
   function buildNo(data) {
     const { events } = noItems(data);
     if (!events.length) return [empty('Qui finiscono gli eventi che segni con ✕. Se cambi idea, tocca ⭐ o di nuovo ✕ per rimetterli in "Da valutare".')];
-    return events.map((o) => eventRow(o, evH()));
+    return renderWithSubs({ secId: 'no', entries: events, renderEntry: (o) => eventRow(o, evH()), store: ctx.store });
   }
   const placeOrder = (a, b) => (U.placeState(a) === 'fatto') - (U.placeState(b) === 'fatto') || W.byDistance(a, b);   // più vicini prima (dalla posizione attuale, altrimenti da casa); i "fatto" in fondo
   // "Attività": i luoghi di tipo attività + i segnaposto semplici (categoria "Eventi")
@@ -142,11 +143,11 @@ export function createSections(host, ctx) {
   }
   function buildPins(data) {
     const list = pinItems(data);
-    return list.length ? list.map((p) => placeRow(p, plH())) : [empty('Qui trovi i luoghi di tipo attività e i segnaposto GPS della categoria "Eventi". Aggiungili con il pulsante ＋.')];
+    return renderWithSubs({ secId: 'places', entries: list, renderEntry: (p) => placeRow(p, plH()), store: ctx.store, emptyNode: empty('Qui trovi i luoghi di tipo attività e i segnaposto GPS della categoria "Eventi". Aggiungili con il pulsante ＋.') });
   }
-  function buildCat(data, cats, emptyText) {
+  function buildCat(data, cats, emptyText, secId) {
     const list = placesOf(data, cats).sort(placeOrder);
-    return list.length ? list.map((p) => placeRow(p, plH())) : [empty(emptyText)];
+    return renderWithSubs({ secId: secId, entries: list, renderEntry: (p) => placeRow(p, plH()), store: ctx.store, emptyNode: empty(emptyText) });
   }
   function buildTrips(data) {
     const out = [el('button', { class: 'btn small', type: 'button', text: '＋ Nuovo viaggio', onclick: ctx.newTrip })];
