@@ -11,6 +11,8 @@ const step = async (name, fn) => { try { await fn(); n++; console.log('ok  ', na
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block' });
+// Orologio fisso a domenica 29 novembre 2026: così la prova dà sempre lo stesso risultato, qualunque sia il giorno in cui la si lancia
+await ctx.clock.setFixedTime(new Date('2026-11-29T10:00:00+01:00'));
 // Prova sempre in modalità "solo questo telefono" (la rete esterna non c'è) e con un lettore di testo finto,
 // così si prova tutto il percorso della foto senza scaricare nulla.
 await ctx.addInitScript(() => {
@@ -46,7 +48,7 @@ await step('avvio: calendario del mese corrente, sezioni chiuse', async () => {
   assert.equal(await page.locator('.cal-cell').count(), 42);
   assert.equal(await page.locator('details.sec[open]').count(), 0);
   assert.equal(await page.locator('details.sec').count(), 7);
-  assert.deepEqual(await page.locator('details.sec > summary').allInnerTexts().then((a) => a.map((t) => t.replace(/\s*\d+\s*$/, '').replace(/\s+/g, ' ').trim())), ['📅 Prossimi eventi', '❔ Da valutare', '🏛️ Da vedere', '🍽️ Mangiare', '🎯 Attività', '🚫 Non mi interessa', '🧳 Viaggi']);
+  assert.deepEqual(await page.locator('details.sec > summary').allInnerTexts().then((a) => a.map((t) => t.replace(/\s*\d+\s*$/, '').replace(/\s+/g, ' ').trim())), ['📅 Prossimi eventi', '❔ Da valutare', '🎯 Attività', '🏛️ Da vedere', '🍽️ Mangiare', '🚫 Non mi interessa', '🧳 Viaggi']);
   assert.doesNotMatch(await page.locator('#sections').innerText(), /Statistiche/);
   assert.equal((await page.locator('header.top h1').innerText()).trim(), 'Attività ed eventi');      // niente numero di versione nel titolo
   assert.equal(await page.locator('#ver').count(), 0);
@@ -159,36 +161,19 @@ await step('luogo a mano, sezioni a tendina e filtri', async () => {
   const secOpen = (id) => page.evaluate((x) => { document.querySelector(`details.sec[data-id="${x}"]`).open = true; }, id);
   const badge = (id) => page.locator(`details.sec[data-id="${id}"] .badge`).innerText();
   for (const id of ['eval', 'eat', 'see', 'places', 'no', 'next']) await secOpen(id);
-  // nuovo luogo = "da valutare": compare SOLO in "Da valutare"
-  await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  for (const id of ['eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Osteria Al Ponte/, `non deve stare in ${id}`);
-  // ⭐ → passa in "Mangiare" (categoria mangiare) e sparisce da "Da valutare"
-  await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Osteria Al Ponte' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
+  // i luoghi non si valutano: il nuovo luogo "mangiare" sta subito in "Mangiare" (solo lì), senza ⭐ e ✕
   await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
-  assert.doesNotMatch(await secText('eval'), /Osteria Al Ponte/);
+  for (const id of ['eval', 'see', 'places', 'no', 'next']) assert.doesNotMatch(await secText(id), /Osteria Al Ponte/, `non deve stare in ${id}`);
   assert.equal(await badge('eat'), '1');
-  for (const id of ['see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Osteria Al Ponte/);
-  // ✕ → passa in "Non mi interessa"
-  await page.locator('details.sec[data-id="eat"] .row', { hasText: 'Osteria Al Ponte' }).getByRole('button', { name: 'Non mi interessa', exact: true }).click();
-  await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="no"]').innerText));
-  assert.doesNotMatch(await secText('eat'), /Osteria Al Ponte/);
-  // ✕ di nuovo → torna in "Da valutare"; poi ⭐ → "Mangiare"
-  await page.locator('details.sec[data-id="no"] .row', { hasText: 'Osteria Al Ponte' }).getByRole('button', { name: 'Non mi interessa', exact: true }).click();
-  await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Osteria Al Ponte' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
-  await page.waitForFunction(() => /Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
-  // luogo di tipo "attività": da valutare → ⭐ → SOLO nel riquadro "Attività" (non in Prossimi eventi, non in Da vedere/Mangiare)
+  assert.equal(await page.locator('details.sec[data-id="eat"] .row', { hasText: 'Osteria Al Ponte' }).locator('.acts button').count(), 0);
+  // luogo di tipo "attività": subito e solo nel riquadro "Attività"
   await addMenu('Nuovo luogo a mano');
   await page.getByLabel('Nome *').fill('Parco Avventura');
   await sheet().getByRole('button', { name: /Attività/ }).click();
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
-  await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  for (const id of ['next', 'eat', 'see', 'places', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);   // appena creato: solo in Da valutare
-  await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Parco Avventura' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
   await page.waitForFunction(() => /Parco Avventura/.test(document.querySelector('details.sec[data-id="places"]').innerText));
-  assert.doesNotMatch(await secText('eval'), /Parco Avventura/);
-  for (const id of ['next', 'eat', 'see', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
+  for (const id of ['next', 'eval', 'eat', 'see', 'no']) assert.doesNotMatch(await secText(id), /Parco Avventura/, `non deve stare in ${id}`);
   // filtro per categoria: tolgo "Mangiare" → luogo, mercato e sagra (anche la sagra è stata riconosciuta come "mangiare") spariscono
   await page.locator('#filters .chip.cat-mangiare').click();
   await page.waitForFunction(() => !/Osteria Al Ponte/.test(document.querySelector('details.sec[data-id="eat"]').innerText));
@@ -198,38 +183,36 @@ await step('luogo a mano, sezioni a tendina e filtri', async () => {
 });
 await step('categoria "Eventi" (ex Luoghi): segnaposto semplice, subito nel riquadro Eventi, non in Da valutare', async () => {
   const secText = (id) => page.evaluate((x) => document.querySelector(`details.sec[data-id="${x}"]`).innerText, id);
-  // il luogo ha 4 categorie, l'evento solo 3
+  // il luogo ha 4 categorie, l'evento ora ha anche "Eventi"
   await addMenu('Nuovo luogo a mano');
   assert.equal(await sheet().locator('.chip.cat-luoghi').count(), 1);
   await page.getByLabel('Nome *').fill('Via Gasparona');
   await sheet().getByRole('button', { name: /Eventi/ }).click();
-  assert.equal(await page.getByLabel('Stato').inputValue(), 'interessa');       // un segnaposto non va "valutato"
+  assert.equal(await page.getByLabel('Stato').inputValue(), 'interessa');
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
   await page.evaluate(() => { for (const id of ['eval', 'places']) document.querySelector(`details.sec[data-id="${id}"]`).open = true; });
   await page.waitForFunction(() => /Via Gasparona/.test(document.querySelector('details.sec[data-id="places"]').innerText));
   for (const id of ['eval', 'next', 'eat', 'see', 'no']) assert.doesNotMatch(await secText(id), /Via Gasparona/, `non deve stare in ${id}`);
-  // anche se lo stato resta "da valutare" (scelto a mano) non finisce in "Da valutare"
+  // "Fatto / visitato" è l'unico stato dei luoghi: resta nel riquadro con l'etichetta
   await page.locator('details.sec[data-id="places"] .row', { hasText: 'Via Gasparona' }).locator('.main').click();
   await page.getByRole('button', { name: /Modifica/ }).click();
-  await page.getByLabel('Stato').selectOption('da_valutare');
+  assert.deepEqual(await page.getByLabel('Stato').locator('option').allInnerTexts(), ['📌 Da fare / da tenere', '✓ Fatto / visitato']);
+  await page.getByLabel('Stato').selectOption('fatto');
   await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 1);
   await page.waitForTimeout(300);
+  assert.match(await secText('places'), /Via Gasparona[\s\S]*Fatto/);
   assert.doesNotMatch(await secText('eval'), /Via Gasparona/);
-  assert.match(await secText('places'), /Via Gasparona/);
-  // ✕ → "Non mi interessa"
-  await page.evaluate(() => document.querySelector('details.sec[data-id="no"]').open = true);
   await page.locator('.sheet .sheet-head .icon-btn').click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
-  await page.locator('details.sec[data-id="places"] .row', { hasText: 'Via Gasparona' }).getByRole('button', { name: 'Non mi interessa', exact: true }).click();
-  await page.waitForFunction(() => /Via Gasparona/.test(document.querySelector('details.sec[data-id="no"]').innerText));
-  assert.doesNotMatch(await secText('places'), /Via Gasparona/);
-  // l'evento ha solo 3 categorie
+  // il nuovo evento può avere la categoria "Eventi" (e le altre tre)
   await addMenu('Nuovo evento a mano');
-  assert.equal(await sheet().locator('.chip.cat-luoghi').count(), 0);
-  assert.equal(await sheet().locator('.chip.cat-mangiare, .chip.cat-attivita, .chip.cat-vedere').count(), 3);
+  assert.equal(await sheet().locator('.chip.cat-mangiare, .chip.cat-attivita, .chip.cat-vedere, .chip.cat-luoghi').count(), 4);
+  await sheet().locator('.chip.cat-luoghi').click();
+  assert.equal(await sheet().locator('.chip.cat-luoghi').getAttribute('aria-pressed'), 'true');
   await page.locator('.sheet .sheet-head .icon-btn').click();
+  await page.getByRole('button', { name: 'Chiudi senza salvare' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
   // filtro in alto: c'è il bottone "Eventi"
   assert.equal(await page.locator('#filters .chip.cat-luoghi').count(), 1);
@@ -318,15 +301,80 @@ await step('viaggio: crea, aggiunge budget, valigia e itinerario', async () => {
   const sl = await page.evaluate(() => window.__sharedList[0]);
   assert.equal(sl.text, '🧳 Giappone 2027 — cose da portare\nPassaporto');
   assert.ok(await page.getByRole('button', { name: /Copia la lista/ }).isVisible());
-  await page.locator('.sheet input[placeholder^="Cosa fai"]').fill('Arrivo a Tokyo');
-  await page.getByRole('button', { name: /Aggiungi all'itinerario/ }).click();
+  // itinerario: ogni tappa ha nome, descrizione, data, ora, link e posizione GPS, e resta solo dentro al viaggio
+  // Leaflet non si può scaricare dal sandbox: ne metto una finta che registra i pin messi sulla cartina del viaggio
+  await page.evaluate(() => {
+    window.__tm = { markers: [], opened: '' };
+    window.L = {
+      map: () => ({ setView() { return this; }, fitBounds() {}, invalidateSize() {}, getZoom: () => 10 }),
+      tileLayer: () => ({ addTo() {} }),
+      layerGroup: () => ({ addTo() { return this; }, clearLayers() { window.__tm.markers = []; } }),
+      divIcon: (o) => o,
+      marker: (ll, o) => { const m = { bindPopup() { return m; }, addTo() { window.__tm.markers.push({ title: o.title, icon: o.icon.html.textContent }); return m; }, getLatLng: () => ll, openPopup() { window.__tm.opened = o.title; } }; return m; },
+    };
+  });
+  await ctx.grantPermissions(['geolocation'], { origin: new URL(URL_APP).origin });
+  await ctx.setGeolocation({ latitude: 35.6762, longitude: 139.6503 });
+  await page.getByRole('button', { name: /Aggiungi una tappa/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Nuova tappa")');
+  await sheet().getByRole('button', { name: 'Salva' }).click();                     // senza nome: errore
+  assert.ok(await page.locator('.toast').filter({ hasText: 'nome della tappa' }).count() >= 1);
+  await sheet().locator('input[placeholder^="Es. Visita"]').fill('Arrivo a Tokyo');
+  await sheet().locator('input[type=date]').fill('2027-04-02');
+  await sheet().locator('input[type=time]').fill('09:30');
+  await sheet().locator('textarea').fill('Ritiro valigie e treno per l\'hotel');
+  await sheet().locator('input[placeholder="https://…"]').fill('https://example.org/hotel');
+  await sheet().getByRole('button', { name: /Uso il GPS/ }).click();
+  await sheet().getByText(/Posizione sulla mappa: 35\.67620, 139\.65030/).waitFor();
+  await sheet().locator('.field', { hasText: 'Che tipo di tappa' }).locator('select').selectOption('mangiare');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
   await page.waitForSelector('.day-head');
+  let stop = page.locator('.stop', { hasText: 'Arrivo a Tokyo' });
+  assert.match(await stop.innerText(), /09:30 — Arrivo a Tokyo[\s\S]*Ritiro valigie[\s\S]*35\.67620, 139\.65030/);
+  assert.equal(await stop.locator('a[href="https://example.org/hotel"]').count(), 1);
+  assert.ok(await stop.getByRole('button', { name: /Condividi/ }).count() === 1);
+  // modifica
+  await stop.getByRole('button', { name: /Modifica/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Modifica tappa")');
+  await sheet().locator('input[placeholder^="Es. Visita"]').fill('Arrivo a Tokyo (Narita)');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('.stop:has-text("Narita")');
+  // posizione da link di Google Maps (con coordinate nel link) e da coordinate incollate
+  await page.getByRole('button', { name: /Aggiungi una tappa/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Nuova tappa")');
+  await sheet().locator('input[placeholder^="Incolla qui il link"]').fill('https://www.google.com/maps/place/Senso-ji/@35.7147651,139.7966553,17z/data=!3m1!4b1');
+  await sheet().getByRole('button', { name: /Leggi il link/ }).click();
+  await sheet().getByText(/Posizione sulla mappa: 35\.71477, 139\.79666/).waitFor();
+  assert.equal(await sheet().locator('input[placeholder^="Es. Visita"]').inputValue(), 'Senso-ji');
+  await sheet().locator('input[placeholder^="Incolla qui il link"]').fill('35.6586, 139.7454');
+  await sheet().getByRole('button', { name: /Leggi il link/ }).click();
+  await sheet().getByText(/Posizione sulla mappa: 35\.65860, 139\.74540/).waitFor();
+  await sheet().locator('input[placeholder^="Incolla qui il link"]').fill('testo a caso');
+  await sheet().getByRole('button', { name: /Leggi il link/ }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.toast').length >= 1);
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('.stop:has-text("Senso-ji")');
+  assert.match(await page.locator('.stop', { hasText: 'Senso-ji' }).innerText(), /35\.65860, 139\.74540/);
+  // cartina del viaggio: un pin per ogni tappa con GPS, con l'icona del tipo scelto
+  await page.waitForFunction(() => window.__tm.markers.length === 2);
+  const mk = await page.evaluate(() => window.__tm.markers);
+  assert.deepEqual(mk.map((m) => m.title).sort(), ['Arrivo a Tokyo (Narita)', 'Senso-ji']);
+  assert.equal(mk.find((m) => m.title.startsWith('Arrivo')).icon, '🍽️');
+  assert.equal(mk.find((m) => m.title === 'Senso-ji').icon, '📍');
+  await page.getByText(/Cartina del viaggio \(2 tappe con posizione\)/).waitFor();
+  assert.match(await page.locator('.stop', { hasText: 'Narita' }).innerText(), /Mangiare/);
+  await page.locator('.stop', { hasText: 'Senso-ji' }).getByRole('button', { name: /Sulla cartina/ }).click();
+  assert.equal(await page.evaluate(() => window.__tm.opened), 'Senso-ji');
+  await ctx.clearPermissions();
   assert.match(await sheet().innerText(), /850/);
   assert.match(await sheet().innerText(), /Arrivo a Tokyo/);
   assert.match(await sheet().innerText(), /1 da depennare · 0 fatte/);
   await page.screenshot({ path: `${SHOTS}/viaggio.png` });
   await page.goBack();
   await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+  // le tappe non compaiono da nessuna parte nella schermata principale (riquadri, calendario)
+  await page.evaluate(() => { for (const d of document.querySelectorAll('details.sec')) d.open = true; });
+  assert.doesNotMatch(await page.locator('main, #app, body').first().innerText(), /Arrivo a Tokyo/);
 });
 await step('i dati restano dopo aver riaperto l\'app', async () => {
   await page.reload({ waitUntil: 'load' });
@@ -335,6 +383,42 @@ await step('i dati restano dopo aver riaperto l\'app', async () => {
   await page.locator('details.sec[data-id="trips"]').evaluate((d) => { d.open = true; });
   await page.waitForSelector('details.sec[data-id="trips"] .row');
   assert.match(await page.locator('details.sec[data-id="trips"]').innerText(), /Giappone 2027/);
+});
+await step('Google Calendar: link e file .ics nella scheda dell\'evento, esportazione di tutti gli eventi', async () => {
+  await page.evaluate(() => { document.querySelector('details.sec[data-id="next"]').open = true; document.querySelector('details.sec[data-id="eval"]').open = true; });
+  const row = page.locator('details.sec[data-id="eval"] .row', { hasText: 'Mercato del sabato' });
+  await row.locator('.main').click();
+  await page.waitForSelector('.sheet-head h2:has-text("Mercato del sabato")');
+  const link = sheet().getByRole('link', { name: /Aggiungi a Google Calendar/ });
+  const href = await link.first().getAttribute('href');
+  const u = new URL(href);
+  assert.equal(u.origin + u.pathname, 'https://calendar.google.com/calendar/render');
+  assert.equal(u.searchParams.get('action'), 'TEMPLATE');
+  assert.equal(u.searchParams.get('text'), 'Mercato del sabato');
+  assert.match(u.searchParams.get('dates'), /^\d{8}T\d{6}\/\d{8}T\d{6}$/);
+  assert.equal(await sheet().getByRole('link', { name: /con la ripetizione/ }).count(), 1);
+  assert.match(new URL(await sheet().getByRole('link', { name: /con la ripetizione/ }).getAttribute('href')).searchParams.get('recur'), /^RRULE:FREQ=WEEKLY/);
+  assert.equal(await link.first().getAttribute('target'), '_blank');
+  // file .ics di un evento
+  const [dl] = await Promise.all([page.waitForEvent('download'), sheet().getByRole('button', { name: /File \.ics/ }).click()]);
+  const fs = await import('node:fs');
+  const ics = fs.readFileSync(await dl.path(), 'utf8');
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/); assert.match(ics, /SUMMARY:Mercato del sabato/); assert.match(ics, /RRULE:FREQ=WEEKLY/); assert.match(ics, /END:VCALENDAR\r\n$/);
+  await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+  // esportazione di tutti (dal riquadro "Prossimi eventi")
+  await page.locator('details.sec[data-id="next"]').getByRole('button', { name: /Esporta in Google Calendar/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Esporta in Google Calendar")');
+  await sheet().getByLabel('Quali eventi?').selectOption('tutti');
+  assert.match(await sheet().innerText(), /\d+ event[oi] con data/);
+  const [dl2] = await Promise.all([page.waitForEvent('download'), sheet().getByRole('button', { name: /Crea il file/ }).click()]);
+  const all = fs.readFileSync(await dl2.path(), 'utf8');
+  assert.ok((all.match(/BEGIN:VEVENT/g) || []).length >= 1);   // gli eventi di prova nel passato non contano: dipende dalla data di oggi
+  assert.doesNotMatch(all, /Osteria Al Ponte/);        // i luoghi non sono eventi
+  await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+  // anche dalle Impostazioni
+  await page.click('#btnSettings'); await page.waitForSelector('.sheet-head h2:has-text("Impostazioni")');
+  assert.equal(await sheet().getByRole('button', { name: /Esporta gli eventi in Google Calendar/ }).count(), 1);
+  await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
 });
 await step('backup (esporta / reimporta)', async () => {
   const data = await page.evaluate(async () => {
@@ -506,9 +590,7 @@ await step('Google Maps: coordinate incollate → posizione esatta, senza interr
 });
 await step('Condividi / Naviga: Waze, WhatsApp, Google Maps, altre app e copia coordinate', async () => {
   await page.evaluate(() => { for (const id of ['eval', 'see']) document.querySelector(`details.sec[data-id="${id}"]`).open = true; });
-  await page.waitForFunction(() => /Bar Alpino/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  // segnaposto importato da Google Maps (categoria "da vedere"): ⭐ → riquadro "Da vedere"
-  await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Bar Alpino' }).getByRole('button', { name: 'Mi interessa', exact: true }).click();
+  // segnaposto importato da Google Maps (categoria "da vedere"): sta subito nel riquadro "Da vedere"
   await page.waitForFunction(() => /Bar Alpino/.test(document.querySelector('details.sec[data-id="see"]').innerText));
   await page.locator('details.sec[data-id="see"]').getByText('Bar Alpino').first().click();
   await page.waitForSelector('.sheet-head h2:has-text("Bar Alpino")');
@@ -721,7 +803,7 @@ await step('novità dall\'altro telefono: banner, etichetta "nuovo" e segna come
   }, docs);
   await page.waitForTimeout(700);
   const t0 = Date.now() + 5000;
-  await seed({ events: [{ id: 'novita1', title: 'Sagra di prova', category: 'mangiare', status: 'da_valutare', startDate: '2026-11-29', by: 'Elena', createdAt: t0 }], places: [{ id: 'novita2', name: 'Belvedere nuovo', category: 'vedere', status: 'da_valutare', by: 'Elena', createdAt: t0 }] });
+  await seed({ events: [{ id: 'novita1', title: 'Sagra di prova', category: 'mangiare', status: 'da_valutare', startDate: '2027-03-14', by: 'Elena', createdAt: t0 }], places: [{ id: 'novita2', name: 'Belvedere nuovo', category: 'vedere', status: 'da_valutare', by: 'Elena', createdAt: t0 }] });
   // un elemento senza autore (creato da me) non è mai una novità
   await seed({ events: [], places: [{ id: 'mio1', name: 'Posto mio', category: 'vedere', status: 'da_valutare', by: '', createdAt: t0 }] });
   await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.cal-grid');
@@ -729,8 +811,12 @@ await step('novità dall\'altro telefono: banner, etichetta "nuovo" e segna come
   assert.match(await page.locator('#news').innerText(), /Elena ha aggiunto 2 novità/);
   await page.evaluate(() => { document.querySelector('details.sec[data-id="eval"]').open = true; });
   await page.waitForFunction(() => /Sagra di prova/.test(document.querySelector('details.sec[data-id="eval"]').innerText));
-  assert.equal(await page.locator('details.sec[data-id="eval"] .tag.new').count(), 2);
-  assert.doesNotMatch(await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Posto mio' }).innerText(), /nuovo/);
+  // l'evento nuovo sta in "Da valutare"; il luogo nuovo sta subito in "Da vedere"
+  assert.equal(await page.locator('details.sec[data-id="eval"] .tag.new').count(), 1);
+  await page.evaluate(() => { document.querySelector('details.sec[data-id="see"]').open = true; });
+  await page.waitForFunction(() => /Belvedere nuovo/.test(document.querySelector('details.sec[data-id="see"]').innerText));
+  assert.equal(await page.locator('details.sec[data-id="see"] .tag.new').count(), 1);
+  assert.doesNotMatch(await page.locator('details.sec[data-id="see"] .row', { hasText: 'Posto mio' }).innerText(), /nuovo/);
   // aprire un elemento lo segna come visto
   await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Sagra di prova' }).locator('.main').click();
   await page.waitForSelector('.sheet-head h2:has-text("Sagra di prova")');
@@ -739,7 +825,7 @@ await step('novità dall\'altro telefono: banner, etichetta "nuovo" e segna come
   // "Segna come viste" toglie tutto
   await page.locator('#news').getByRole('button', { name: 'Segna come viste' }).click();
   await page.waitForFunction(() => document.querySelector('#news').hidden);
-  await page.waitForFunction(() => document.querySelectorAll('details.sec[data-id="eval"] .tag.new').length === 0);
+  await page.waitForFunction(() => document.querySelectorAll('details.sec .tag.new').length === 0);
   // dopo un ricaricamento restano viste
   await page.waitForTimeout(700); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.cal-grid');
   assert.equal(await page.locator('#news').isHidden(), true);
@@ -793,9 +879,190 @@ await step('aspetto: sfondo con la foto d\'autunno, tema chiaro, nessun filtro s
   assert.equal(filt, 'none');
 });
 
+await step('Impostazioni › Aspetto: sfondo (colore, sfumatura, foto), opacità calendario, barra alta e bassa, ripristino', async () => {
+  await page.click('#btnSettings');
+  await page.waitForSelector('.sheet-head h2:has-text("Impostazioni")');
+  await sheet().getByRole('button', { name: /Cambia l'aspetto/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Aspetto")');
+  const cs = () => page.evaluate(() => ({
+    layer: document.documentElement.style.getPropertyValue('--bg-layer'),
+    before: getComputedStyle(document.body, '::before').backgroundImage,
+    cal: getComputedStyle(document.querySelector('#calendar')).backgroundColor,
+    cell: getComputedStyle(document.querySelector('.cal-cell')).backgroundColor,
+    top: getComputedStyle(document.querySelector('header.top')).backgroundColor,
+    bot: getComputedStyle(document.querySelector('#bottomBar')).backgroundColor,
+    botH: getComputedStyle(document.querySelector('#bottomBar')).height,
+    theme: document.querySelector('meta[name=theme-color]').content,
+  }));
+  const setRange = (label, v) => sheet().getByLabel(label, { exact: true }).evaluate((i, val) => { i.value = String(val); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  // valori di serie
+  let c = await cs();
+  assert.match(c.before, /sfondo\.jpg/); assert.equal(c.layer, ''); assert.equal(c.theme, '#fbe6cf');
+  // colore pieno
+  await sheet().getByLabel('Tipo di sfondo').selectOption('solid');
+  await sheet().locator('.lk-sw').nth(0).getByLabel('Colore #a5d8ff').click();
+  c = await cs();
+  assert.match(c.before, /linear-gradient/); assert.doesNotMatch(c.before, /sfondo\.jpg/);
+  assert.match(c.layer, /#a5d8ff/);
+  // sfumatura
+  await sheet().getByLabel('Tipo di sfondo').selectOption('gradient');
+  await sheet().getByRole('button', { name: 'Tramonto' }).click();
+  c = await cs(); assert.match(c.layer, /linear-gradient\(180deg, #86b0dc, #f4a766\)/);
+  await sheet().getByLabel('Direzione', { exact: true }).selectOption('r');
+  c = await cs(); assert.match(c.layer, /radial-gradient/);
+  // calendario più trasparente
+  await setRange('Calendario: opacità', 40);
+  c = await cs(); assert.match(c.cal, /rgba\(255, 255, 255, 0\.4\)/); assert.match(c.cell, /0\.4\)/);
+  // barra alta: colore e opacità
+  const ranges = sheet().locator('input[type=range]');
+  const n = await ranges.count();
+  // ultimi tre slider: alta opacità, bassa opacità, bassa altezza
+  const setNth = (i, v) => ranges.nth(i).evaluate((el, val) => { el.value = String(val); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  await setNth(n - 3, 50); await setNth(n - 2, 80); await setNth(n - 1, 30);
+  await sheet().locator('.lk-sw').nth(2).getByLabel('Colore #7a3b9b').click();
+  c = await cs();
+  assert.match(c.top, /, 0\.5\)/); assert.match(c.bot, /, 0\.8\)/); assert.equal(c.botH, '30px');
+  assert.notEqual(c.theme, '#fbe6cf');
+  // il testo diventa chiaro se dietro è scuro
+  await sheet().getByLabel('Tipo di sfondo').selectOption('solid');
+  await sheet().locator('.lk-sw').nth(0).getByLabel('Colore #2b2f38').click();
+  await setRange('Calendario: opacità', 0);
+  const txt = await page.evaluate(() => getComputedStyle(document.querySelector('.cal-head h2')).color);
+  assert.equal(txt, 'rgb(255, 255, 255)');
+  // la mia foto
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), sheet().getByLabel('Tipo di sfondo').selectOption('photo')]);
+  await fc.setFiles('/home/claude/attivita-eventi/img/sfondo.jpg');
+  await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--bg-layer').includes('data:image/jpeg;base64,'));
+  c = await cs(); assert.match(c.before, /data:image\/jpeg/);
+  await page.screenshot({ path: `${SHOTS}/aspetto.png` });
+  // resta dopo il riavvio
+  await page.goBack(); await page.goBack();
+  await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('.cal-cell');
+  c = await cs(); assert.match(c.before, /data:image\/jpeg/); assert.match(c.bot, /, 0\.8\)/);
+  // ripristino
+  await page.click('#btnSettings'); await page.waitForSelector('.sheet-head h2:has-text("Impostazioni")');
+  await sheet().getByRole('button', { name: /Cambia l'aspetto/ }).click();
+  await sheet().getByRole('button', { name: /Torna all'aspetto di serie/ }).click();
+  await page.getByRole('button', { name: 'Ripristina' }).click();
+  c = await cs(); assert.match(c.before, /sfondo\.jpg/); assert.equal(c.theme, '#fbe6cf'); assert.match(c.cal, /0\.93\)/);
+  await page.goBack(); await page.goBack();
+  await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+});
+
 await page.screenshot({ path: `${SHOTS}/home.png`, fullPage: false });
 await page.screenshot({ path: `${SHOTS}/home-full.png`, fullPage: true });
 
-await step('nessun errore JavaScript imprevisto', async () => { assert.deepEqual(errors, []); });
+await step('km dalla posizione GPS attuale: luoghi in ordine di distanza, km anche sugli eventi, aggiornati se mi sposto', async () => {
+  const origin = new URL(URL_APP).origin;
+  if (!/^http/.test(page.url())) await page.goto(URL_APP, { waitUntil: 'load' });
+  await page.waitForSelector('.cal-grid');
+  await ctx.grantPermissions(['geolocation'], { origin });
+  await ctx.setGeolocation({ latitude: 45.7664, longitude: 11.7354 });          // Bassano del Grappa
+  await page.evaluate(async () => {
+    const { createStore } = await import('./js/store.js');
+    const st = createStore(); await st.init();
+    const mk = (id, name, lat, lng) => ({ id, name, category: 'vedere', status: 'interessa', by: '', createdAt: 1, ...(lat != null ? { lat, lng } : {}) });
+    await st.importAll({ app: 'attivita-eventi', version: 1, trips: [], thumbs: {},
+      places: [mk('k1', 'Zeta Lontano', 41.9028, 12.4964), mk('k2', 'Beta Medio', 45.4384, 10.9916), mk('k3', 'Alfa Vicino', 45.7700, 11.7400), mk('k4', 'Aaa Senza posizione', null, null)],
+      events: [{ id: 'ke1', title: 'Evento con km', category: 'luoghi', status: 'da_valutare', startDate: '2027-05-01', lat: 45.4384, lng: 10.9916, by: '', createdAt: 1 },
+               { id: 'ke2', title: 'Evento prima', category: 'luoghi', status: 'da_valutare', startDate: '2027-04-01', by: '', createdAt: 1 }] });
+  });
+  await page.waitForTimeout(800);
+  await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.cal-grid');
+  await page.evaluate(() => { document.querySelector('details.sec[data-id="see"]').open = true; document.querySelector('details.sec[data-id="eval"]').open = true; });
+  const order = async () => { const t = await page.locator('details.sec[data-id="see"]').innerText(); return ['Alfa Vicino', 'Beta Medio', 'Zeta Lontano', 'Aaa Senza posizione'].map((n) => t.indexOf(n)); };
+  await page.waitForFunction(() => /km da te/.test(document.querySelector('details.sec[data-id="see"]').innerText));
+  await page.waitForFunction(() => ['Alfa Vicino', 'Beta Medio', 'Zeta Lontano', 'Aaa Senza posizione'].every((n) => document.querySelector('details.sec[data-id="see"]').innerText.includes(n)));
+  const o = await order();
+  assert.ok(o.every((i) => i >= 0) && o[0] < o[1] && o[1] < o[2] && o[2] < o[3], 'ordine per distanza: ' + o);
+  assert.match(await page.locator('details.sec[data-id="see"] .row', { hasText: 'Alfa Vicino' }).innerText(), /0\.\d km da te/);
+  // eventi: km sulla riga e in ordine di data
+  const ev = await page.locator('details.sec[data-id="eval"]').innerText();
+  assert.match(await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Evento con km' }).innerText(), /\d+ km da te/);
+  assert.equal(await page.locator('details.sec[data-id="eval"] .row', { hasText: 'Evento prima' }).locator('.tag', { hasText: 'km' }).count(), 0);   // senza posto: niente km
+  assert.ok(ev.indexOf('Evento prima') < ev.indexOf('Evento con km'), 'eventi per data');
+  // mi sposto a Roma: l'ordine si inverte da solo
+  await ctx.setGeolocation({ latitude: 41.9028, longitude: 12.4964 });
+  await page.waitForFunction(() => { const t = document.querySelector('details.sec[data-id="see"]').innerText; return t.indexOf('Zeta Lontano') >= 0 && t.indexOf('Zeta Lontano') < t.indexOf('Alfa Vicino'); }, null, { timeout: 20000 });
+  // GPS spento nelle Impostazioni: niente più "da te"
+  await page.click('#btnSettings'); await page.waitForSelector('.sheet-head h2:has-text("Impostazioni")');
+  await sheet().getByLabel('Calcola i km dalla mia posizione attuale (GPS)').uncheck();
+  await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0);
+  await page.waitForFunction(() => !/km da te/.test(document.querySelector('details.sec[data-id="see"]').innerText));
+  await page.evaluate(() => localStorage.removeItem('ae.gpsdist'));
+  await ctx.clearPermissions();
+});
+
+await step('sottosezioni: crea, sposta, rinomina, elimina; campo nella scheda; anche per gli eventi', async () => {
+  await page.evaluate(() => { for (const id of ['eat', 'eval']) document.querySelector(`details.sec[data-id="${id}"]`).open = true; });
+  const eat = page.locator('details.sec[data-id="eat"]');
+  const closeSheet = async () => { await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('.sheet').length === 0); };
+  // crea "Cene" con un posto dentro
+  await eat.getByRole('button', { name: /Nuova sottosezione/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Nuova sottosezione")');
+  await sheet().getByRole('button', { name: 'Salva' }).click();                    // senza nome: errore
+  assert.ok(await page.locator('.toast').filter({ hasText: 'Scrivi il nome' }).count() >= 1);
+  await sheet().getByLabel('Nome della sottosezione').fill('Cene');
+  await sheet().getByRole('button', { name: 'Salva' }).click();                    // nessun elemento: errore
+  assert.ok(await page.locator('.toast').filter({ hasText: 'almeno un elemento' }).count() >= 1);
+  await sheet().locator('label.subpick', { hasText: 'Osteria Al Ponte' }).locator('input').check();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('details.sec[data-id="eat"] details.subsec[data-sub="Cene"]');
+  const grp = eat.locator('details.subsec[data-sub="Cene"]');
+  assert.equal(await grp.locator('.row', { hasText: 'Osteria Al Ponte' }).count(), 1);
+  assert.equal(await grp.locator('.badge').innerText(), '1');
+  assert.equal(await eat.locator(':scope > .sec-body > .row', { hasText: 'Osteria Al Ponte' }).count(), 0);   // non più nell'elenco "libero"
+  // rinomina
+  await grp.locator('.subtools-btn').click();
+  await page.waitForSelector('.sheet-head h2:has-text("Sottosezione \\"Cene\\"")');
+  await sheet().getByLabel('Nome della sottosezione').fill('Cene fuori');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('details.subsec[data-sub="Cene fuori"]');
+  assert.equal(await page.locator('details.subsec[data-sub="Cene"]').count(), 0);
+  // dalla scheda del luogo: campo Sottosezione con suggerimenti; lo metto in "Pranzi"
+  await eat.locator('.row', { hasText: 'Osteria Al Ponte' }).locator('.main').click();
+  await sheet().getByRole('button', { name: /Modifica/ }).click();
+  await page.waitForSelector('.sheet-head h2:has-text("Modifica luogo")');
+  // menu: sottosezioni già presenti + "crea una nuova" direttamente dalla scheda
+  const subSel = sheet().locator('select[aria-label="Sottosezione"]');
+  assert.deepEqual(await subSel.locator('option').allInnerTexts(), ['Nessuna sottosezione', 'Cene fuori', '＋ Crea una nuova sottosezione…']);
+  assert.equal(await subSel.inputValue(), 'Cene fuori');
+  assert.equal(await sheet().getByPlaceholder(/Nome della nuova sottosezione/).isVisible(), false);
+  await subSel.selectOption('__new__');
+  await sheet().getByPlaceholder(/Nome della nuova sottosezione/).fill('pranzi');
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('details.subsec[data-sub="pranzi"]');
+  assert.equal(await page.locator('details.subsec[data-sub="Cene fuori"]').count(), 0);                      // vuota = sparisce
+  await closeSheet();                                                                                          // chiude la scheda del luogo rimasta aperta
+  // elimina la sottosezione: il posto resta
+  await eat.locator('details.subsec[data-sub="pranzi"] .subtools-btn').click();
+  await sheet().getByRole('button', { name: 'Elimina sottosezione' }).click();
+  await page.getByRole('button', { name: 'Elimina sottosezione' }).last().click();
+  await page.waitForFunction(() => !document.querySelector('details.subsec[data-sub="pranzi"]'));
+  await page.waitForFunction(() => document.querySelector('details.sec[data-id="eat"]').innerText.includes('Osteria Al Ponte'));
+  // eventi: "Da valutare" ha le sue sottosezioni, ordinate per data
+  const ev = page.locator('details.sec[data-id="eval"]');
+  await ev.getByRole('button', { name: /Nuova sottosezione/ }).click();
+  await sheet().getByLabel('Nome della sottosezione').fill('Sagre');
+  await sheet().locator('label.subpick', { hasText: 'Evento con km' }).locator('input').check();
+  await sheet().locator('label.subpick', { hasText: 'Evento prima' }).locator('input').check();
+  await sheet().getByRole('button', { name: 'Salva' }).click();
+  await page.waitForSelector('details.sec[data-id="eval"] details.subsec[data-sub="Sagre"]');
+  const t = await ev.locator('details.subsec[data-sub="Sagre"]').innerText();
+  assert.ok(t.indexOf('Evento prima') < t.indexOf('Evento con km'), 'eventi per data nella sottosezione');
+  assert.match(t, /km da/);
+  await ev.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/sottosezioni.png` });
+  // la sottosezione si può chiudere e resta chiusa dopo un aggiornamento
+  await ev.locator('details.subsec[data-sub="Sagre"] > summary .subname').click();
+  assert.equal(await ev.locator('details.subsec[data-sub="Sagre"]').evaluate((d) => d.open), false);
+  await ev.locator('details.subsec[data-sub="Sagre"] .subtools-btn').click();
+  await sheet().getByRole('button', { name: 'Elimina sottosezione' }).click();
+  await page.getByRole('button', { name: 'Elimina sottosezione' }).last().click();
+  await page.waitForFunction(() => !document.querySelector('details.subsec[data-sub="Sagre"]'));
+});
+
+await step("nessun errore JavaScript imprevisto", async () => { assert.deepEqual(errors, [], JSON.stringify(errors)); });
 console.log(`\n${n} verifiche superate`);
 await browser.close();
