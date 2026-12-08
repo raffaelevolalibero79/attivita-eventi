@@ -3,9 +3,24 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.13.0';
-export const APP_DATE = '2026-12-03';
+export const APP_VERSION = '1.16.1';
+export const APP_DATE = '2026-12-05';
 export const CHANGELOG = [
+  { v: '1.16.1', d: '2026-12-08', items: [
+    'Nelle schede di luoghi ed eventi il campo "Sottosezione" ora è un menu: scegli tra le sottosezioni già presenti (per i luoghi, quelle della categoria scelta) oppure "＋ Crea una nuova sottosezione…" e scrivi il nome lì, senza uscire dalla scheda.',
+  ] },
+  { v: '1.16.0', d: '2026-12-06', items: [
+    'Ogni viaggio ha la sua cartina: dentro al viaggio compaiono sulla mappa tutte le tappe che hanno la posizione GPS. Toccando un pin vedi nome, giorno e ora e puoi condividere/navigare; il pulsante "🗺️ Sulla cartina" di ogni tappa la mette a fuoco.',
+    'Ogni tappa può avere un tipo: Mangiare, Eventi, Attività o Da vedere (facoltativo). Il pin sulla cartina e l\'etichetta nella tappa mostrano l\'icona e il colore del tipo.',
+  ] },
+  { v: '1.15.0', d: '2026-12-05', items: [
+    'La posizione si può ora leggere anche da un link di Google Maps (o da coordinate incollate): nelle schede di tappe, eventi e luoghi c\'è il campo "Da un link di Google Maps" con il pulsante "📌 Leggi il link".',
+    'I link lunghi e le coordinate funzionano subito; i link brevi (maps.app.goo.gl) richiedono il "lettore dei link" attivato in Impostazioni, altrimenti l\'app cerca il posto dal nome.',
+  ] },
+  { v: '1.14.0', d: '2026-12-05', items: [
+    'Itinerario giorno per giorno: ogni tappa ha ora nome, descrizione, data, ora, link internet e posizione GPS (con indirizzo, GPS, mappa o ricerca). Ogni tappa si può modificare, condividere/navigare e togliere.',
+    'Le tappe restano solo dentro al viaggio: non compaiono nel calendario, nella mappa né nei riquadri della schermata principale.',
+  ] },
   { v: '1.13.0', d: '2026-12-03', items: [
     'Sottosezioni dentro ai riquadri (Prossimi eventi, Da valutare, Attività, Da vedere, Mangiare, Non mi interessa): in ogni riquadro il pulsante "＋ Nuova sottosezione" crea un gruppo (es. "Pizzerie" in Mangiare) e ci metti dentro gli elementi che vuoi.',
     'Il pulsante ⋯ accanto al nome di una sottosezione la rinomina, sposta gli elementi o la elimina (gli elementi non si cancellano). Nelle schede di luoghi ed eventi c\'è il nuovo campo "Sottosezione".',

@@ -7,6 +7,9 @@ import { eventRow, placeRow } from './sections.js';
 import * as W from './where.js';
 import { subField } from './subsec.js';
 import { shareButton, sharePacking } from './share.js';
+import { placeFromMaps } from './capture.js';
+import { createStopsMap } from './mapview.js';
+import { getSettings } from './settings.js';
 
 const catOf = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
 const text = (v, ph, extra) => el('input', { type: 'text', value: v || '', placeholder: ph || '', autocomplete: 'off', ...(extra || {}) });
@@ -35,7 +38,7 @@ const statusSelect = (v) => select(U.STATUS_KEYS.map((k) => [k, `${U.STATUSES[k]
 const tripSelect = (ctx, v) => select([['', 'Nessun viaggio'], ...ctx.data().trips.map((t) => [t.id, t.name])], v || '');
 
 // Blocco "dove si trova": indirizzo + coordinate con 4 modi per impostarle
-function locationBlock(ctx, init, getName, getSheet) {
+function locationBlock(ctx, init, getName, getSheet, onName) {
   let geo = { lat: Number.isFinite(init.lat) ? init.lat : null, lng: Number.isFinite(init.lng) ? init.lng : null };
   const addr = text(init.address, 'Via, numero, città');
   const info = el('div', { class: 'hint' });
@@ -57,6 +60,31 @@ function locationBlock(ctx, init, getName, getSheet) {
       for (const x of r) results.append(el('button', { type: 'button', class: 'btn small', text: x.label, onclick: () => { set(x.lat, x.lng); if (!addr.value.trim()) { addr.value = x.label; } } }));
     } catch (e) { toast(e.message, 'error'); } finally { busy(b, false); }
   };
+  // posizione da un link di Google Maps (anche quello breve "maps.app.goo.gl", se hai attivato il "lettore dei link") o da coordinate
+  const mapsIn = text('', 'Incolla qui il link di Google Maps o le coordinate', { inputmode: 'url' });
+  const btnMaps = el('button', { type: 'button', class: 'btn small', text: '📌 Leggi il link', onclick: async () => {
+    const raw = mapsIn.value.trim();
+    if (!raw) return toast('Incolla prima il link di Google Maps (o le coordinate).', 'error');
+    clear(results); busy(btnMaps, true);
+    try {
+      const r = await placeFromMaps(raw, { near: ctx.home(), resolverUrl: getSettings().resolverUrl });
+      const d = r.draft;
+      const apply = (lat, lng, label, name) => {
+        set(lat, lng);
+        if (!addr.value.trim() && (d.address || label)) addr.value = d.address || label;
+        if (onName && name && !getName().trim()) onName(name);
+        mapsIn.value = '';
+      };
+      if (d.lat != null) { apply(d.lat, d.lng, '', d.name); toast(r.note || 'Posizione letta dal link: controllala sulla mappa'); return; }
+      if (r.candidates.length) {
+        results.append(el('div', { class: 'hint', text: `${r.hint || ''}Il link non contiene la posizione esatta: scegli il risultato giusto.` }));
+        for (const x of r.candidates) results.append(el('button', { type: 'button', class: 'btn small', text: x.label, onclick: () => apply(x.lat, x.lng, x.label, x.name || d.name) }));
+        return;
+      }
+      toast(r.note || 'Non sono riuscito a leggere la posizione da questo link.', 'error');
+    } catch (e) { toast(e.message, 'error'); } finally { busy(btnMaps, false); }
+  } });
+  const mapsRow = el('div', { class: 'field' }, el('label', { text: 'Da un link di Google Maps' }), mapsIn, btnMaps);
   const btnFind = el('button', { type: 'button', class: 'btn small', text: '🔎 Trova da indirizzo', onclick: () => find(btnFind, false) });
   const btnGps = el('button', { type: 'button', class: 'btn small', text: '📡 Uso il GPS', onclick: async () => {
     busy(btnGps, true);
@@ -76,7 +104,7 @@ function locationBlock(ctx, init, getName, getSheet) {
   } });
   const btnClear = el('button', { type: 'button', class: 'btn small', text: 'Togli posizione', onclick: () => { geo = { lat: null, lng: null }; refresh(); changed(); } });
   refresh();
-  const node = el('div', { class: 'field' }, el('label', { text: 'Indirizzo' }), addr, info, el('div', { class: 'seg' }, btnFind, btnGps, btnPick, btnClear), results);
+  const node = el('div', { class: 'field' }, el('label', { text: 'Indirizzo' }), addr, info, el('div', { class: 'seg' }, btnFind, btnGps, btnPick, btnClear), mapsRow, results);
   return { node, addr, get geo() { return geo; }, set, autoFind: () => find(btnFind, true) };
 }
 
@@ -154,7 +182,7 @@ export function openEventForm(ctx, draft = {}, { isNew = true, thumb = null, not
   const sDate = el('input', { type: 'date', value: d.startDate }), sTime = el('input', { type: 'time', value: d.startTime });
   const eDate = el('input', { type: 'date', value: d.endDate }), eTime = el('input', { type: 'time', value: d.endTime });
   const venue = text(d.venue, 'Nome del posto (es. Piazza Libertà)');
-  const loc = locationBlock(ctx, d, () => venue.value || title.value, () => sh);
+  const loc = locationBlock(ctx, d, () => venue.value || title.value, () => sh, (n) => { title.value = n; });
   const link = el('input', { type: 'url', value: d.link, placeholder: 'https://…', autocomplete: 'off' });
   const price = text(d.price, 'es. Gratuito, 5 €');
   const organizer = text(d.organizer, 'Chi lo organizza');
@@ -256,7 +284,7 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
   const cat = catPicker(d.category, U.CAT_KEYS);
   // i luoghi non si "valutano": o sono da fare o sono già fatti (se non servono più si eliminano)
   const status = select([['interessa', '📌 Da fare / da tenere'], ['fatto', '✓ Fatto / visitato']], U.placeState(d) === 'fatto' ? 'fatto' : 'interessa');
-  const loc = locationBlock(ctx, d, () => name.value, () => sh);
+  const loc = locationBlock(ctx, d, () => name.value, () => sh, (n) => { name.value = n; });
   const link = el('input', { type: 'url', value: d.link, placeholder: 'https://…', autocomplete: 'off' });
   const phone = text(d.phone, 'Telefono');
   const hours = text(d.hours, 'es. Lun–Ven 9–18, chiuso domenica');
@@ -265,7 +293,7 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
   const desc = area(d.description, 'Descrizione completa: cosa c\'è, cosa provare, consigli…', 8);
   const notes = area(d.notes, 'Note personali', 3);
   const trip = tripSelect(ctx, d.tripId);
-  const subF = subField(ctx.data().allPlaces, d.sub);
+  const subF = subField(ctx.data().allPlaces, d.sub, { getCat: () => cat.value, catNode: cat.node });
   const noteBox = note ? el('div', { class: 'warn', text: note }) : null;
   const body = [noteBox, field('Nome *', name), field('Categoria', cat.node), field('Stato', status), subF.node, loc.node, field('Link / sito', link), field('Telefono', phone), field('Orari di apertura', hours), field('Prezzo', price), field('Il tuo voto', rating), field('Descrizione', desc), field('Note personali', notes), field('Viaggio', trip)];
   const save = () => {
@@ -408,11 +436,60 @@ export function openTripForm(ctx, draft = {}) {
   });
 }
 
+// Scheda di una tappa dell'itinerario: nome, descrizione, data, ora, link internet e posizione GPS (salvati dentro al viaggio)
+function openStopForm(ctx, tripId, stop, refOptions = []) {
+  const s = stop || {};
+  const trip = ctx.data().trips.find((t) => t.id === tripId);
+  if (!trip) return null;
+  let sh;
+  const name = text(s.text, 'Es. Visita al castello');
+  const lastDate = [...trip.itinerary].reverse().find((x) => x.date);
+  const date = el('input', { type: 'date', value: stop ? s.date || '' : (lastDate ? lastDate.date : trip.startDate) || '' });
+  const time = el('input', { type: 'time', value: s.time || '' });
+  const desc = area(s.notes, 'Descrizione, prenotazione, cosa portare…', 4);
+  const link = text(s.link, 'https://…', { inputmode: 'url' });
+  const loc = locationBlock(ctx, s, () => name.value, () => sh, (n) => { name.value = n; });
+  const cat = select([['', 'Nessuna'], ...U.CAT_KEYS.map((k) => [k, `${U.CATEGORIES[k].icon} ${U.CATEGORIES[k].label}`])], U.CATEGORIES[s.category] ? s.category : '');
+  const ref = select([['', 'Nessuno'], ...refOptions], s.refType && s.refId ? `${s.refType}:${s.refId}` : '');
+  ref.addEventListener('change', () => {
+    const [k, rid] = ref.value.split(':');
+    const src = k === 'place' ? ctx.data().allPlaces.find((x) => x.id === rid) : k === 'event' ? ctx.data().allEvents.find((x) => x.id === rid) : null;
+    if (!src) return;
+    if (!name.value.trim()) name.value = src.name || src.title || '';
+    if (!cat.value && U.CATEGORIES[src.category]) cat.value = src.category;
+    if (!link.value.trim() && src.link) link.value = src.link;
+    if (!loc.addr.value.trim() && src.address) loc.addr.value = src.address;
+    if (loc.geo.lat == null && Number.isFinite(src.lat)) loc.set(src.lat, src.lng);
+    if (!date.value && src.startDate) date.value = src.startDate;
+    if (!time.value && src.startTime) time.value = src.startTime;
+  });
+  const save = () => {
+    if (!name.value.trim()) return toast('Scrivi il nome della tappa.', 'error');
+    const [rt, rid] = ref.value ? ref.value.split(':') : ['', ''];
+    const cur = ctx.data().trips.find((t) => t.id === tripId);
+    if (!cur) return toast('Il viaggio non c\'è più.', 'error');
+    const t = clone(cur);
+    const st = { id: s.id || U.uid(), date: date.value, time: time.value, text: name.value.trim(), notes: desc.value, link: link.value, address: loc.addr.value, lat: loc.geo.lat, lng: loc.geo.lng, category: cat.value, refType: rt || '', refId: rid || '' };
+    if (stop) t.itinerary = t.itinerary.map((x) => (x.id === st.id ? st : x)); else t.itinerary.push(st);
+    ctx.store.put('trips', U.sanitizeDoc('trips', t));
+    sh.forceClose(); toast(stop ? 'Tappa aggiornata' : 'Tappa aggiunta');
+  };
+  sh = openSheet({
+    title: stop ? 'Modifica tappa' : 'Nuova tappa',
+    body: [field('Nome *', name), el('div', { class: 'grid2' }, field('Data', date), field('Ora', time)), field('Che tipo di tappa è? (facoltativo)', cat, 'Mangiare, Eventi, Attività o Da vedere: decide l\'icona sulla cartina del viaggio.'), field('Descrizione', desc), field('Link internet', link), loc.node,
+      ...(refOptions.length ? [field('Collega a un luogo/evento già nel viaggio (facoltativo)', ref, 'Se ne scegli uno, compila da solo i campi ancora vuoti.')] : [])],
+    footer: [el('button', { type: 'button', class: 'btn primary', text: 'Salva', onclick: save })],
+  });
+  return sh;
+}
+
 export function openTripView(ctx, id) {
   const get = () => ctx.data().trips.find((t) => t.id === id);
   if (!get()) return null;
   const update = (fn) => { const t = clone(get()); fn(t); ctx.store.put('trips', t); };
-  let packOpen = false, refocusPack = false;      // la tendina resta aperta mentre scrivi e il cursore resta sulla riga di inserimento
+  let packOpen = false, refocusPack = false;
+  const mapBox = el('div', { class: 'tripmap' });      // la cartina del viaggio resta la stessa tra un aggiornamento e l'altro
+  let tmApi = null, tmStarted = false, tmKey = '';      // la tendina resta aperta mentre scrivi e il cursore resta sulla riga di inserimento
   const render = (t, sh) => {
     const items = [...ctx.data().allPlaces.filter((p) => p.tripId === id).map((p) => ({ kind: 'place', p })), ...ctx.data().allEvents.filter((e) => e.tripId === id).map((e) => ({ kind: 'event', e }))];
     const out = [];
@@ -445,27 +522,43 @@ export function openTripView(ctx, id) {
       out.push(sel);
     }
 
-    // --- itinerario giorno per giorno ---
+    // --- itinerario giorno per giorno: ogni tappa ha nome, descrizione, data, ora, link e posizione. Resta dentro al viaggio. ---
     out.push(el('div', { class: 'sub', text: 'Itinerario giorno per giorno' }));
+    out.push(el('div', { class: 'hint', text: 'Le tappe restano solo dentro a questo viaggio: non compaiono nel calendario, nella mappa né nei riquadri della schermata principale.' }));
+    const geoStops = t.itinerary.filter((i) => Number.isFinite(i.lat) && Number.isFinite(i.lng)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (a.time || '').localeCompare(b.time || ''));
+    out.push(el('div', { class: 'sub', text: `🗺️ Cartina del viaggio (${geoStops.length} ${geoStops.length === 1 ? 'tappa' : 'tappe'} con posizione)` }));
+    if (!geoStops.length) out.push(el('div', { class: 'hint', text: 'Quando una tappa ha la posizione GPS compare qui sulla cartina.' }));
+    else {
+      out.push(mapBox);
+      const key = JSON.stringify(geoStops.map((i) => [i.id, i.lat, i.lng, i.text, i.date, i.time, i.category]));
+      if (!tmStarted) { tmStarted = true; createStopsMap(mapBox).then((api) => { tmApi = api; tmKey = ''; if (api) { api.setStops(geoStops); tmKey = key; setTimeout(() => api.invalidate(), 50); } }); }
+      else if (tmApi && key !== tmKey) { tmApi.setStops(geoStops); tmKey = key; }
+      if (tmApi) setTimeout(() => tmApi.invalidate(), 50);
+    }
     const byDate = new Map();
     for (const i of t.itinerary) { const k = i.date || ''; if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push(i); }
+    const refOptions = items.map((it) => (it.kind === 'place' ? ['place:' + it.p.id, '📍 ' + it.p.name] : ['event:' + it.e.id, '📅 ' + it.e.title]));
     for (const k of [...byDate.keys()].sort()) {
       out.push(el('div', { class: 'day-head', text: k ? U.formatDateIt(k) : 'Senza data' }));
       for (const i of byDate.get(k).sort((a, b) => (a.time || '').localeCompare(b.time || ''))) {
-        out.push(el('div', { class: 'chk' }, el('span', { text: `${i.time ? i.time + ' — ' : ''}${i.text}` }),
-          el('button', { type: 'button', class: 'x-btn', 'aria-label': 'Togli', text: '✕', onclick: () => update((x) => { x.itinerary = x.itinerary.filter((y) => y.id !== i.id); }) })));
+        const hasPos = Number.isFinite(i.lat) && Number.isFinite(i.lng);
+        const share = shareButton({ name: i.text, address: i.address, lat: i.lat, lng: i.lng });
+        const cc = U.CATEGORIES[i.category] ? i.category : '';
+        out.push(el('div', { class: 'stop' },
+          el('div', { class: 'stop-title', text: `${i.time ? i.time + ' — ' : ''}${i.text}` }),
+          cc ? el('div', null, el('span', { class: `tag cat-${cc}`, text: `${U.CATEGORIES[cc].icon} ${U.CATEGORIES[cc].label}` })) : null,
+          i.notes ? el('div', { class: 'stop-notes', text: i.notes }) : null,
+          i.address || hasPos ? el('div', { class: 'stop-addr', text: '📍 ' + (i.address || `${i.lat.toFixed(5)}, ${i.lng.toFixed(5)}`) }) : null,
+          el('div', { class: 'seg' },
+            hasPos ? el('button', { type: 'button', class: 'btn small', text: '🗺️ Sulla cartina', onclick: () => { if (tmApi) tmApi.focus(i.id); else toast('La cartina non è disponibile (serve internet).', 'error'); } }) : null,
+            extLink(i.link, '🔗 Link'), share,
+            el('button', { type: 'button', class: 'btn small', text: '✎ Modifica', onclick: () => openStopForm(ctx, id, i, refOptions) }),
+            el('button', { type: 'button', class: 'btn small danger', text: 'Togli', onclick: async () => {
+              if (await confirmDialog(`Togliere "${i.text}" dall'itinerario?`, { ok: 'Togli', danger: true })) update((x) => { x.itinerary = x.itinerary.filter((y) => y.id !== i.id); });
+            } }))));
       }
     }
-    const iDate = el('input', { type: 'date', value: t.startDate || '' }), iTime = el('input', { type: 'time' }), iText = text('', 'Cosa fai (es. Visita al castello)');
-    const refs = select([['', 'Collega a un luogo/evento (facoltativo)'], ...items.map((it) => (it.kind === 'place' ? ['place:' + it.p.id, '📍 ' + it.p.name] : ['event:' + it.e.id, '📅 ' + it.e.title]))], '');
-    out.push(el('div', { class: 'field' }, el('div', { class: 'grid2' }, iDate, iTime), iText, refs,
-      el('button', { type: 'button', class: 'btn small', text: '＋ Aggiungi all\'itinerario', onclick: () => {
-        const [rt, rid] = refs.value ? refs.value.split(':') : ['', ''];
-        const label = iText.value.trim() || (rt === 'place' ? (items.find((z) => z.p && z.p.id === rid) || {}).p?.name : rt === 'event' ? (items.find((z) => z.e && z.e.id === rid) || {}).e?.title : '');
-        if (!label) return toast('Scrivi cosa fai o scegli un luogo.', 'error');
-        update((x) => { x.itinerary.push({ id: U.uid(), date: iDate.value, time: iTime.value, text: label, refType: rt, refId: rid || '' }); });
-        iText.value = '';
-      } })));
+    out.push(el('button', { type: 'button', class: 'btn small', text: '＋ Aggiungi una tappa', onclick: () => openStopForm(ctx, id, null, refOptions) }));
 
     // --- budget ---
     const total = t.budget.reduce((s, b) => s + b.amount, 0), paid = t.budget.filter((b) => b.paid).reduce((s, b) => s + b.amount, 0);

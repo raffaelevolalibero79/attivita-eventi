@@ -98,13 +98,34 @@ export function renderWithSubs({ secId, entries, renderEntry, store, emptyNode }
   return out;
 }
 
-// campo "Sottosezione" per le schede di modifica (con suggerimenti dei nomi già usati)
-export function subField(docs, current) {
-  const id = 'dl' + Math.random().toString(36).slice(2, 8);
-  const input = el('input', { type: 'text', value: cleanSub(current), maxlength: '40', placeholder: 'es. Pizzerie (facoltativo)', autocomplete: 'off', list: id });
-  const dl = el('datalist', { id }, ...subNames(docs).map((n) => el('option', { value: n })));
-  input.id = 'sub' + id;
-  const node = el('div', { class: 'field' }, el('label', { for: input.id, text: 'Sottosezione' }), input, dl,
-    el('div', { class: 'hint', text: 'Per raggrupparlo dentro al riquadro (es. "Pizzerie" in Mangiare). Lascia vuoto per nessuna.' }));
-  return { node, get value() { return normSub(input.value, subNames(docs)); } };
+// campo "Sottosezione" per le schede di modifica: si sceglie tra quelle già presenti oppure se ne crea una nuova da qui.
+// Se si passa getCat (+ catNode), per i luoghi si propongono solo le sottosezioni della categoria scelta.
+export function subField(docs, current, { getCat = null, catNode = null } = {}) {
+  const NEW = '__new__';
+  const cur0 = cleanSub(current);
+  const sel = el('select', { 'aria-label': 'Sottosezione' });
+  const input = el('input', { type: 'text', maxlength: '40', placeholder: 'Nome della nuova sottosezione (es. Pizzerie)', autocomplete: 'off', 'aria-label': 'Nome della nuova sottosezione' });
+  const newBox = el('div', { hidden: true }, input);
+  const allNames = () => subNames(docs);
+  const namesHere = () => {
+    const c = getCat ? getCat() : null;
+    return subNames(c ? docs.filter((d) => d.category === c) : docs);
+  };
+  let want = cur0;
+  const build = () => {
+    const names = namesHere();
+    if (want && want !== NEW && !names.some((n) => n.toLowerCase() === want.toLowerCase())) names.push(want);   // quella attuale resta sempre scelta
+    clear(sel);
+    sel.append(el('option', { value: '', text: 'Nessuna sottosezione' }));
+    for (const n of names) sel.append(el('option', { value: n, text: n }));
+    sel.append(el('option', { value: NEW, text: '＋ Crea una nuova sottosezione…' }));
+    sel.value = want === NEW ? NEW : (names.find((n) => n.toLowerCase() === (want || '').toLowerCase()) || '');
+    newBox.hidden = sel.value !== NEW;
+  };
+  sel.addEventListener('change', () => { want = sel.value; newBox.hidden = sel.value !== NEW; if (sel.value === NEW) input.focus(); });
+  if (catNode) catNode.addEventListener('change', build);
+  build();
+  const node = el('div', { class: 'field' }, el('label', { text: 'Sottosezione' }), sel, newBox,
+    el('div', { class: 'hint', text: 'Per raggrupparlo dentro al riquadro (es. "Pizzerie" in Mangiare). Scegli una già esistente o creane una nuova.' }));
+  return { node, get value() { return sel.value === NEW ? normSub(input.value, allNames()) : normSub(sel.value, allNames()); } };
 }

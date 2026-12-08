@@ -47,6 +47,41 @@ function pinElement(item) {
   return box;
 }
 
+// Cartina di un viaggio: mostra solo le tappe che hanno la posizione GPS (il pin ha l'icona della categoria scelta)
+export async function createStopsMap(container) {
+  let L;
+  try { L = await loadLeaflet(); } catch {
+    clear(container).append(el('div', { class: 'map-msg' }, el('p', { text: 'La cartina non si è caricata. Serve la connessione internet.' })));
+    return null;
+  }
+  clear(container);
+  const map = L.map(container, { zoomControl: true, tap: true }).setView([45.7, 11.75], 5);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }).addTo(map);
+  const layer = L.layerGroup().addTo(map);
+  const markers = new Map();
+  return {
+    setStops(stops) {
+      layer.clearLayers(); markers.clear();
+      const pts = [];
+      stops.forEach((s, n) => {
+        const cat = CATEGORIES[s.category] ? s.category : '';
+        const box = el('div', { class: cat ? `cat-${cat}` : 'cat-none' }, el('div', { class: 'pin st-interessa' }, el('span', { text: cat ? CATEGORIES[cat].icon : '📍' })));
+        const icon = L.divIcon({ className: 'mk', html: box, iconSize: [36, 40], iconAnchor: [18, 38], popupAnchor: [0, -34] });
+        const m = L.marker([s.lat, s.lng], { icon, title: s.text, keyboard: true });
+        const when = [s.date, s.time].filter(Boolean).join(' ');
+        m.bindPopup(el('div', null,
+          el('div', { class: 'pop-title', text: `${n + 1}. ${s.text}` }),
+          el('div', { text: [cat ? CATEGORIES[cat].label : '', when].filter(Boolean).join(' · ') }),
+          el('button', { class: 'pop-btn alt', text: '📤 Condividi / Naviga', onclick: () => openShareSheet({ name: s.text, address: s.address, lat: s.lat, lng: s.lng }) })), { closeButton: true, autoPanPadding: [30, 60] });
+        m.addTo(layer); markers.set(s.id, m); pts.push([s.lat, s.lng]);
+      });
+      if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
+    },
+    focus(id) { const m = markers.get(id); if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 15)); m.openPopup(); container.scrollIntoView({ behavior: 'smooth', block: 'center' }); } },
+    invalidate() { map.invalidateSize(); },
+  };
+}
+
 export async function createMapView(container, { buttonsHost, bannerHost, onOpen, onLongPress, getHome }) {
   let L;
   try { L = await loadLeaflet(); } catch {

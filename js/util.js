@@ -551,6 +551,8 @@ export function sanitizeDoc(coll, o) {
       packing: arr(o.packing, 300).map((p) => ({ id: cap(p && p.id, 40) || uid(), text: cap(p && p.text, 200), done: !!(p && p.done) })),
       itinerary: arr(o.itinerary, 500).map((i) => ({
         id: cap(i && i.id, 40) || uid(), date: dateStr(i && i.date), time: timeStr(i && i.time), text: cap(i && i.text, 300),
+        notes: cap(i && i.notes, 3000), link: safeUrl(i && i.link), address: cap(i && i.address, 300), ...geo(i || {}),
+        category: oneOf(i && i.category, [...CAT_KEYS, ''], ''),
         refType: oneOf(i && i.refType, ['place', 'event', ''], ''), refId: cap(i && i.refId, 40),
       })),
     };
