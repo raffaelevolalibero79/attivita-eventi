@@ -2,7 +2,7 @@
   /* Tema unico, chiaro, con i colori di un tramonto: azzurro cielo, oro e arancio, viola dei tulipani */
   --bg: #fff8ee; --card: rgba(255,255,255,.93); --card2: #fdf1e2; --line: #ecd9c2; --text: #2a2320; --muted: #6a5d52;
   --accent: #7a3b9b; --danger: #c92a2a; --ok: #2b8a3e; --shadow: 0 2px 12px rgba(120,60,20,.16);
-  --c-mangiare: #e8590c; --c-attivita: #2f9e44; --c-vedere: #1c7ed6; --c-luoghi: #0c8599;
+  --c-mangiare: #e8590c; --c-attivita: #2f9e44; --c-vedere: #1c7ed6; --c-luoghi: #0c8599; --c-posti: #d6336c;
   --radius: 14px;
   /* aspetto personalizzabile (Impostazioni › Aspetto): js/look.js cambia queste variabili */
   --bg-base: #b4461c;
@@ -31,6 +31,7 @@ a { color: var(--accent); }
 .cat-attivita { --c: var(--c-attivita); }
 .cat-vedere { --c: var(--c-vedere); }
 .cat-luoghi { --c: var(--c-luoghi); }
+.cat-posti { --c: var(--c-posti); }
 
 /* ---------- barra alta ---------- */
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px; background: rgba(var(--top-rgb), var(--top-a)); color: var(--top-text); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
