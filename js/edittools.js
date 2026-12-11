@@ -1,5 +1,5 @@
 // edittools.js — barra "Incolla · Copia · Taglia · Seleziona tutto" in ogni campo dove si scrive.
-// Compare sopra il campo quando lo tocchi. Serve perché su alcuni telefoni il menu di sistema
+// Compare sopra il campo solo quando TIENI PREMUTO sul campo (non a ogni tocco) e sparisce se tocchi di nuovo il campo, scrivi o esci. Serve perché su alcuni telefoni il menu di sistema
 // (tieni premuto → Incolla) non appare dentro l'app.
 import { toast } from './ui.js';
 
@@ -133,6 +133,7 @@ const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
 
 function show(el) {
   if (!bar) build();
+  if (document.activeElement !== el) { try { el.focus({ preventScroll: true }); } catch { /* ignora */ } }
   target = el;
   bar.hidden = false;
   refresh();
@@ -148,11 +149,25 @@ function show(el) {
 export function initEditTools() {
   if (initEditTools.done) return;
   initEditTools.done = true;
-  document.addEventListener('focusin', (e) => { if (isEditable(e.target)) show(e.target); });
+  // pressione lunga (≈0,4 s) sul campo → compare la barra; un tocco breve non la mostra
+  let press = null, firedFor = null;
+  const cancelPress = () => { if (press) { clearTimeout(press.t); press = null; } };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('.edit-tools')) return;
+    cancelPress(); firedFor = null;
+    if (!isEditable(e.target)) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.target;
+    if (bar && !bar.hidden && target === el) hide();            // nuovo tocco sul campo: la barra si toglie e si riparte da capo
+    press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; firedFor = el; show(el); }, 400) };
+  }, true);
+  document.addEventListener('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress(); }, true);
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, cancelPress, true);
+  document.addEventListener('contextmenu', (e) => { if (isEditable(e.target)) { cancelPress(); firedFor = e.target; show(e.target); } }, true);   // tieni premuto su Android
   document.addEventListener('focusout', () => {
     setTimeout(() => { if (!isEditable(document.activeElement)) hide(); }, 250);
   });
-  document.addEventListener('input', (e) => { if (e.target === target) refresh(); }, true);
+  document.addEventListener('input', (e) => { if (e.target !== target) return; if (typeof InputEvent !== 'undefined' && e instanceof InputEvent) hide(); else refresh(); }, true);   // se scrivi con la tastiera la barra sparisce
   document.addEventListener('scroll', schedule, true);
   window.addEventListener('resize', schedule);
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', schedule); window.visualViewport.addEventListener('scroll', schedule); }

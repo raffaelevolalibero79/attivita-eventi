@@ -6,6 +6,7 @@ export const CATEGORIES = {
   attivita: { label: 'Attività', color: '#2f9e44', icon: '🎯' },
   vedere: { label: 'Da vedere', color: '#1c7ed6', icon: '🏛️' },
   luoghi: { label: 'Eventi', color: '#0c8599', icon: '📅' },     // per eventi e per i semplici segnaposto GPS
+  posti: { label: 'Luoghi', color: '#d6336c', icon: '📍' },      // parcheggi, aree di sosta, punti utili (solo luoghi, non eventi)
 };
 export const CAT_KEYS = Object.keys(CATEGORIES);
 export const EVENT_CAT_KEYS = ['mangiare', 'attivita', 'vedere', 'luoghi'];

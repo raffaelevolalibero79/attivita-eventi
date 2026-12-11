@@ -3,9 +3,19 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.16.1';
+export const APP_VERSION = '1.17.1';
 export const APP_DATE = '2026-12-05';
 export const CHANGELOG = [
+  { v: '1.17.1', d: '2026-12-11', items: [
+    'L\'icona del riquadro e della categoria "Luoghi" è ora lo spillo 📍 al posto del cartello del parcheggio.',
+  ] },
+  { v: '1.17.0', d: '2026-12-11', items: [
+    'Nuovo riquadro "🅿️ Luoghi" (dopo Mangiare), con le stesse funzioni: km dalla tua posizione, ordine per distanza, sottosezioni, foto/link, condivisione. Serve per segnare parcheggi, aree di sosta e altri punti utili.',
+    'Nuova categoria "Luoghi" 🅿️ (colore rosa) nei moduli dei luoghi, nel filtro per categoria, sulla mappa e come tipo di tappa nei viaggi.',
+  ] },
+  { v: '1.16.2', d: '2026-12-08', items: [
+    'La barra "Incolla · Copia · Taglia · Seleziona tutto" ora compare solo quando tieni premuto sul campo di testo, non più a ogni tocco. Sparisce se tocchi di nuovo il campo, scrivi o esci dal campo.',
+  ] },
   { v: '1.16.1', d: '2026-12-08', items: [
     'Nelle schede di luoghi ed eventi il campo "Sottosezione" ora è un menu: scegli tra le sottosezioni già presenti (per i luoghi, quelle della categoria scelta) oppure "＋ Crea una nuova sottosezione…" e scrivi il nome lì, senza uscire dalla scheda.',
   ] },

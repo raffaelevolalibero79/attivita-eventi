@@ -72,13 +72,15 @@ export function createSections(host, ctx) {
   const isSee = (c) => c === 'vedere';
   const isEat = (c) => c === 'mangiare';
   const isPin = (c) => c === 'luoghi';
-  const isOther = (c) => !isSee(c) && !isEat(c) && !isPin(c);       // attività (e qualunque categoria sconosciuta)
+  const isSpot = (c) => c === 'posti';
+  const isOther = (c) => !isSee(c) && !isEat(c) && !isPin(c) && !isSpot(c);       // attività (e qualunque categoria sconosciuta)
   const defs = [
     { id: 'next', title: '📅 Prossimi eventi', build: buildNext, count: (d) => nextOccs(d).length },
     { id: 'eval', title: '❔ Da valutare', build: buildEval, count: (d) => evalItems(d).events.length },
     { id: 'places', title: '🎯 Attività', build: buildPins, count: (d) => pinItems(d).length },
     { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere". Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.', 'see'), count: (d) => placesOf(d, isSee).length },
     { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare. Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.', 'eat'), count: (d) => placesOf(d, isEat).length },
+    { id: 'spots', title: '📍 Luoghi', build: (d) => buildCat(d, isSpot, 'Nessun luogo salvato. Segna qui parcheggi, aree di sosta e punti utili con il pulsante ＋ (o condividendo un posto da Google Maps).', 'spots'), count: (d) => placesOf(d, isSpot).length },
     { id: 'no', title: '🚫 Non mi interessa', build: buildNo, count: (d) => noItems(d).events.length },
     { id: 'trips', title: '🧳 Viaggi', build: buildTrips, count: (d) => d.trips.length },
   ];
