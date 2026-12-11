@@ -1,5 +1,5 @@
 // app.js — avvio dell'app: collega archivio, calendario, mappa, filtri ed elenchi.
-import { el, clear, $, toast, openSheet, closeAllSheets, chip, select } from './ui.js';
+import { el, clear, $, toast, openSheet, closeAllSheets, chip, select, confirmDialog } from './ui.js';
 import * as U from './util.js';
 import { createStore, cloudConfigured, setLocalOnly } from './store.js';
 import { createCalendar } from './calendar.js';
@@ -8,6 +8,7 @@ import { createSections } from './sections.js';
 import { openEventForm, openPlaceForm, openEventDetail, openPlaceDetail, openTripForm, openTripView } from './forms.js';
 import { openAddMenu, readImage, readText, openPlaceFromMaps, pickImageFromUser, takePhoto } from './capture.js';
 import { loadSeen, isNew as isNewDoc, markSeen as markSeenDoc, markAllSeen, describe } from './news.js';
+import { openEndedPrompt } from './ended.js';
 import { openSettings, getHome, getSettings, statusText } from './settings.js';
 import { getPosition, reverseGeocode } from './geo.js';
 import { initEditTools } from './edittools.js';
@@ -115,6 +116,7 @@ async function main() {
     }),
     readImage, readText,
     setStatus: (coll, item, status) => { store.put(coll, { ...item, status }); },
+    deleteEvent: async (ev) => { if (await confirmDialog(`Non ti interessa? Cancello "${ev.title}".`, { ok: 'Cancella', danger: true })) { store.remove('events', ev.id); toast('Evento cancellato'); } },
     afterSave: (coll, doc) => {
       if (coll === 'events' && doc.startDate) { calendar.render(ctx.data().calEvents); calendar.goToDate(doc.startDate); }
       if (Number.isFinite(doc.lat) && mapApi) mapApi.flyTo(doc.lat, doc.lng, 14);
@@ -141,7 +143,7 @@ async function main() {
   // ---------- calendario ----------
   const calendar = createCalendar($('#calendar'), {
     onOpenEvent: (ev, date) => openEventDetail(ctx, ev.id, date),
-    onStatus: ctx.setStatus,
+    onStatus: ctx.setStatus, onDelete: (ev) => ctx.deleteEvent(ev),
     onAddForDate: (d) => openAddMenu(ctx, { forDate: d }),
   });
 
@@ -152,7 +154,7 @@ async function main() {
     openPlace: (p) => openPlaceDetail(ctx, p.id),
     openTrip: (t) => openTripView(ctx, t.id),
     newTrip: () => openTripForm(ctx),
-    setStatus: ctx.setStatus, store,
+    setStatus: ctx.setStatus, deleteEvent: (ev) => ctx.deleteEvent(ev), store,
   });
 
   // ---------- mappa ----------
@@ -197,7 +199,7 @@ async function main() {
     row.append(chip(`Filtri${active ? ' •' : ''} ${filters.more ? '▴' : '▾'}`, false, () => { filters.more = !filters.more; renderFilters(); }, 'ghost'));
     filtersHost.append(row);
     if (filters.more) {
-      const st = select([['all', 'Tutti gli stati'], ...U.STATUS_KEYS.map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`])], filters.status);
+      const st = select([['all', 'Tutti gli stati'], ...U.STATUS_KEYS.filter((k) => k !== 'non_interessa' || filters.status === k).map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`])], filters.status);
       st.addEventListener('change', () => { filters.status = st.value; saveFilters(filters); renderFilters(); refresh(); });
       const km = select([['0', 'Qualsiasi distanza'], ...[5, 10, 25, 50, 100, 250].map((n) => [String(n), `Entro ${n} km da ${W.originLabel()}`])], String(filters.km));
       km.addEventListener('change', () => {
@@ -268,6 +270,17 @@ async function main() {
   renderFilters();
   applyFilters();
   refresh();
+
+  // eventi di "Prossimi eventi" finiti: all'apertura (e quando si riapre l'app in un altro giorno) chiedo se mandarli in "Eventi passati" o cancellarli
+  let askedDay = '';
+  const askEnded = (force) => {
+    const t = U.localToday();
+    if (!force && askedDay === t) return;
+    if (document.querySelector('#sheets .overlay')) return;               // c'è già una finestra aperta: non disturbo
+    if (openEndedPrompt(ctx)) askedDay = t;
+  };
+  setTimeout(() => askEnded(true), 1200);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => askEnded(false), 700); });
 
   // distanze dalla posizione attuale: si aggiornano da sole quando ti sposti e quando riapri l'app
   let warnedGps = false;

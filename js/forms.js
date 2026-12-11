@@ -34,7 +34,7 @@ function catPicker(initial, keys = U.EVENT_CAT_KEYS) {
   render();
   return { node: wrap, get value() { return cur; }, set(v) { if (keys.includes(v)) { cur = v; render(); } } };
 }
-const statusSelect = (v) => select(U.STATUS_KEYS.map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`]), U.STATUSES[v] ? v : 'da_valutare');
+const statusSelect = (v) => select(U.STATUS_KEYS.filter((k) => k !== 'non_interessa' || v === k).map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`]), U.STATUSES[v] ? v : 'da_valutare');
 const tripSelect = (ctx, v) => select([['', 'Nessun viaggio'], ...ctx.data().trips.map((t) => [t.id, t.name])], v || '');
 
 // Blocco "dove si trova": indirizzo + coordinate con 4 modi per impostarle
@@ -324,7 +324,7 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
 //   SCHEDE DI DETTAGLIO
 // ============================================================
 function statusChips(current, onPick) {
-  return el('div', { class: 'seg' }, U.STATUS_KEYS.map((k) => chip(`${U.STATUSES[k].icon} ${U.STATUSES[k].label}`, current === k, () => onPick(k), `st-${k}`)));
+  return el('div', { class: 'seg' }, U.STATUS_KEYS.filter((k) => k !== 'non_interessa' || current === k).map((k) => chip(`${U.STATUSES[k].icon} ${U.STATUSES[k].label}`, current === k, () => onPick(k), `st-${k}`)));
 }
 const kv = (rows) => el('dl', { class: 'kv' }, rows.filter((r) => r && r[1]).flatMap(([k, v]) => [el('dt', { text: k }), el('dd', null, v)]));
 

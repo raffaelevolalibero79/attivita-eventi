@@ -3,7 +3,7 @@ import { el, clear } from './ui.js';
 import * as U from './util.js';
 import { eventRow } from './sections.js';
 
-export function createCalendar(host, { onOpenEvent, onStatus, onAddForDate }) {
+export function createCalendar(host, { onOpenEvent, onStatus, onDelete, onAddForDate }) {
   const today = U.localToday();
   const st = { y: +today.slice(0, 4), m: +today.slice(5, 7), sel: today, events: [] };
 
@@ -69,7 +69,7 @@ export function createCalendar(host, { onOpenEvent, onStatus, onAddForDate }) {
     const sel = byDay.get(st.sel) || [];
     const panel = el('div', { class: 'day-panel' },
       el('h3', { text: U.formatDateIt(st.sel).replace(/^(\w+)/, (w) => ({ lun: 'lunedì', mar: 'martedì', mer: 'mercoledì', gio: 'giovedì', ven: 'venerdì', sab: 'sabato', dom: 'domenica' }[w] || w)) }),
-      sel.length ? sel.map((o) => eventRow({ ...o, date: o.date }, { onOpen: (ev) => onOpenEvent(ev, o.date), onStatus })) : el('div', { class: 'empty', text: 'Nessun evento in questo giorno.' }),
+      sel.length ? sel.map((o) => eventRow({ ...o, date: o.date }, { onOpen: (ev) => onOpenEvent(ev, o.date), onStatus, onDelete })) : el('div', { class: 'empty', text: 'Nessun evento in questo giorno.' }),
       el('button', { type: 'button', class: 'btn small', text: '＋ Aggiungi evento in questo giorno', onclick: () => onAddForDate(st.sel) }));
     host.append(panel);
   }

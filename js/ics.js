@@ -109,7 +109,7 @@ export function buildIcs(events, now = new Date()) {
 export function calendarEvents(events, scope, today) {
   return events.filter((ev) => {
     if (!ev.startDate || !parseYmd(ev.startDate)) return false;
-    if (scope === 'interessa' ? ev.status !== 'interessa' : ev.status === 'non_interessa') return false;
+    if (scope === 'interessa' ? ev.status !== 'interessa' : (ev.status === 'non_interessa' || ev.status === 'passato')) return false;
     return expandOccurrences(ev, today, addDays(today, 3700), 1).length > 0;
   }).sort((a, b) => a.startDate.localeCompare(b.startDate));
 }

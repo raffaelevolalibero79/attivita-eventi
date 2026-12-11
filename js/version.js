@@ -3,9 +3,14 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.17.1';
+export const APP_VERSION = '1.18.0';
 export const APP_DATE = '2026-12-05';
 export const CHANGELOG = [
+  { v: '1.18.0', d: '2026-12-12', items: [
+    'Il riquadro "Non mi interessa" ora è "🕰️ Eventi passati" (i più recenti per primi).',
+    'Quando apri l\'app, se un evento di "Prossimi eventi" è finito, l\'app ti chiede per ognuno se mandarlo in "Eventi passati" o cancellarlo (oppure "Più tardi"). Si riconoscono anche gli eventi ricorrenti arrivati alla loro ultima data.',
+    'Il tasto ✕ di un evento ora lo cancella (con conferma), perché "non mi interessa" non è più uno stato; negli eventi passati c\'è il cestino 🗑️. Nuovo stato "Evento passato" nella scheda e nei filtri.',
+  ] },
   { v: '1.17.1', d: '2026-12-11', items: [
     'L\'icona del riquadro e della categoria "Luoghi" è ora lo spillo 📍 al posto del cartello del parcheggio.',
   ] },

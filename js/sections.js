@@ -1,6 +1,6 @@
 // sections.js — righe riutilizzabili e sezioni a tendina.
 // Dove finisce ogni cosa (ogni elemento sta in UN solo riquadro, secondo lo stato):
-//   • EVENTI: nuovi → "Da valutare"; "mi interessa" → "Prossimi eventi"; "non mi interessa" → "Non mi interessa"; "fatto" → escono da "Prossimi eventi".
+//   • EVENTI: nuovi → "Da valutare"; "mi interessa" → "Prossimi eventi"; "passato" / "fatto" → "Eventi passati" (all'apertura l'app chiede che fare degli eventi finiti di "Prossimi eventi"); ✕ = cancella l'evento.
 //   • LUOGHI (attività, da vedere, mangiare, segnaposto "Eventi"): non si valutano, stanno subito nel loro riquadro
 //     ("Attività" per le attività e per i segnaposto GPS, "Da vedere", "Mangiare"). Se non servono più si cancellano.
 //   • il calendario mostra sempre tutti gli eventi che hanno una data.
@@ -13,10 +13,11 @@ import { openCalExport } from './calui.js';
 const cat = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
 const sk = (s) => (U.STATUSES[s] ? s : 'da_valutare');
 
-function quickActs(item, onStatus) {
+function quickActs(item, onStatus, onDelete) {
   const s = item.status;
+  if (U.PAST_STATUSES.includes(s)) return el('div', { class: 'acts' }, el('button', { type: 'button', class: 'no', 'aria-label': 'Cancella evento', text: '🗑️', onclick: (e) => { e.stopPropagation(); if (onDelete) onDelete(item); } }));
   const star = el('button', { type: 'button', class: 'yes', 'aria-label': 'Mi interessa', 'aria-pressed': String(s === 'interessa'), text: '⭐', onclick: (e) => { e.stopPropagation(); onStatus(s === 'interessa' ? 'da_valutare' : 'interessa'); } });
-  const no = el('button', { type: 'button', class: 'no', 'aria-label': 'Non mi interessa', 'aria-pressed': String(s === 'non_interessa'), text: '✕', onclick: (e) => { e.stopPropagation(); onStatus(s === 'non_interessa' ? 'da_valutare' : 'non_interessa'); } });
+  const no = el('button', { type: 'button', class: 'no', 'aria-label': 'Non mi interessa: cancella', text: '✕', onclick: (e) => { e.stopPropagation(); if (onDelete) onDelete(item); } });
   return el('div', { class: 'acts' }, star, no);
 }
 
@@ -27,7 +28,7 @@ export function timeText(o) {
 }
 
 // occ = { ev, date, endDate, startTime, endTime }  oppure un evento senza data: { ev, date: '' }
-export function eventRow(occ, { onOpen, onStatus, isNew }) {
+export function eventRow(occ, { onOpen, onStatus, onDelete, isNew }) {
   const ev = occ.ev;
   const when = occ.date ? [U.formatRangeIt(occ.date, occ.endDate && occ.endDate !== occ.date ? occ.endDate : ''), timeText(ev.startTime ? ev : occ)].filter(Boolean).join(' · ') : 'Data da definire';
   const where = [ev.venue, ev.address].filter(Boolean).join(', ');
@@ -42,7 +43,7 @@ export function eventRow(occ, { onOpen, onStatus, isNew }) {
     el('div', { class: 'stripe' }),
     el('button', { type: 'button', class: 'main', onclick: () => onOpen(ev, occ.date) },
       el('div', { class: 'title', text: ev.title }), el('div', { class: 'meta', text: when }), where ? el('div', { class: 'meta', text: where }) : null, el('div', null, tags)),
-    quickActs(ev, (st) => onStatus('events', ev, st)));
+    quickActs(ev, (st) => onStatus('events', ev, st), onDelete));
 }
 
 export function placeRow(p, { onOpen, onStatus, home, isNew }) {
@@ -81,7 +82,7 @@ export function createSections(host, ctx) {
     { id: 'see', title: '🏛️ Da vedere', build: (d) => buildCat(d, isSee, 'Nessun luogo "da vedere". Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.', 'see'), count: (d) => placesOf(d, isSee).length },
     { id: 'eat', title: '🍽️ Mangiare', build: (d) => buildCat(d, isEat, 'Nessun posto dove mangiare. Aggiungilo con il pulsante ＋ (o condividendo un posto da Google Maps) e compare qui.', 'eat'), count: (d) => placesOf(d, isEat).length },
     { id: 'spots', title: '📍 Luoghi', build: (d) => buildCat(d, isSpot, 'Nessun luogo salvato. Segna qui parcheggi, aree di sosta e punti utili con il pulsante ＋ (o condividendo un posto da Google Maps).', 'spots'), count: (d) => placesOf(d, isSpot).length },
-    { id: 'no', title: '🚫 Non mi interessa', build: buildNo, count: (d) => noItems(d).events.length },
+    { id: 'no', title: '🕰️ Eventi passati', build: buildNo, count: (d) => noItems(d).events.length },
     { id: 'trips', title: '🧳 Viaggi', build: buildTrips, count: (d) => d.trips.length },
   ];
   const nodes = {};
@@ -112,7 +113,7 @@ export function createSections(host, ctx) {
     return { events };
   }
 
-  const evH = () => ({ onOpen: ctx.openEvent, onStatus: ctx.setStatus, isNew: ctx.isNew });
+  const evH = () => ({ onOpen: ctx.openEvent, onStatus: ctx.setStatus, onDelete: ctx.deleteEvent, isNew: ctx.isNew });
   const plH = () => ({ onOpen: ctx.openPlace, onStatus: ctx.setStatus, home: ctx.home(), isNew: ctx.isNew });
   const empty = (t) => el('div', { class: 'empty', text: t });
 
@@ -125,17 +126,17 @@ export function createSections(host, ctx) {
   function buildEval(data) {
     const { events } = evalItems(data);
     if (!events.length) return [empty('Nessun evento da valutare: bel lavoro! 🎉')];
-    return [el('div', { class: 'hint', text: 'Tocca ⭐ se ti interessa o ✕ se non ti interessa: in questo modo l\'evento esce da questo elenco.' }), ...renderWithSubs({ secId: 'eval', entries: events, renderEntry: (o) => eventRow(o, evH()), store: ctx.store })];
+    return [el('div', { class: 'hint', text: 'Tocca ⭐ se ti interessa; se non ti interessa tocca ✕ e l\'evento viene cancellato (ti chiedo conferma).' }), ...renderWithSubs({ secId: 'eval', entries: events, renderEntry: (o) => eventRow(o, evH()), store: ctx.store })];
   }
   function noItems(data) {
     const t = today();
-    const events = data.fEvents.filter((e) => e.status === 'non_interessa').map((ev) => (ev.startDate ? (U.nextOccurrence(ev, t) || { ev, date: ev.startDate }) : { ev, date: '' }))
-      .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+    const events = data.fEvents.filter((e) => U.PAST_STATUSES.includes(e.status)).map((ev) => (ev.startDate ? (U.nextOccurrence(ev, t) || { ev, date: ev.endDate || ev.startDate }) : { ev, date: '' }))
+      .sort((a, b) => (b.date || '0000').localeCompare(a.date || '0000'));      // i più recenti per primi
     return { events };
   }
   function buildNo(data) {
     const { events } = noItems(data);
-    if (!events.length) return [empty('Qui finiscono gli eventi che segni con ✕. Se cambi idea, tocca ⭐ o di nuovo ✕ per rimetterli in "Da valutare".')];
+    if (!events.length) return [empty('Qui finiscono gli eventi passati. Quando un evento di "Prossimi eventi" termina, all\'apertura dell\'app ti chiedo se tenerlo qui o cancellarlo.')];
     return renderWithSubs({ secId: 'no', entries: events, renderEntry: (o) => eventRow(o, evH()), store: ctx.store });
   }
   const placeOrder = (a, b) => (U.placeState(a) === 'fatto') - (U.placeState(b) === 'fatto') || W.byDistance(a, b);   // più vicini prima (dalla posizione attuale, altrimenti da casa); i "fatto" in fondo

@@ -17,10 +17,15 @@ export const placeState = (p) => (p && p.status === 'fatto' ? 'fatto' : p && p.s
 export const STATUSES = {
   da_valutare: { label: 'Da valutare', short: 'Da valutare', icon: '❔' },
   interessa: { label: 'Mi interessa', short: 'Mi interessa', icon: '⭐' },
-  non_interessa: { label: 'Non mi interessa', short: 'Non mi interessa', icon: '✕' },
+  non_interessa: { label: 'Non mi interessa (vecchio)', short: 'Non mi interessa', icon: '✕' },   // stato di una volta: ora gli eventi finiti vanno in "Eventi passati"
+  passato: { label: 'Evento passato', short: 'Passato', icon: '🕰️' },
   fatto: { label: 'Fatto / partecipato', short: 'Fatto', icon: '✓' },
 };
 export const STATUS_KEYS = Object.keys(STATUSES);
+export const PICK_STATUS_KEYS = STATUS_KEYS.filter((k) => k !== 'non_interessa');   // il vecchio "non mi interessa" non si sceglie più
+export const PAST_STATUSES = ['passato', 'fatto', 'non_interessa'];   // gli eventi con questi stati stanno nel riquadro "Eventi passati"
+// un evento con data è finito quando non ha più nessuna data da oggi in avanti (un evento di oggi finisce da domani)
+export const isEnded = (ev, todayStr) => !!(ev && ev.startDate) && !nextOccurrence(ev, todayStr);
 
 export const DOW_SHORT = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
 export const DOW_LONG = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
