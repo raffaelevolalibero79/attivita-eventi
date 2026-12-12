@@ -295,7 +295,7 @@ details.subsec[open] > summary::after { content: '▴'; }
 .subpick + .subpick { border-top: 1px solid var(--line); }
 
 /* tappe dell'itinerario (dentro al viaggio) */
-.tripmap { height: 260px; border-radius: 12px; overflow: hidden; position: relative; z-index: 0; isolation: isolate; border: 1px solid var(--line); background: var(--card2); flex: none; }
+.tripmap, .pickmap { height: 260px; border-radius: 12px; overflow: hidden; position: relative; z-index: 0; isolation: isolate; border: 1px solid var(--line); background: var(--card2); flex: none; }
 .cat-none { --c: #868e96; }
 .stop { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; flex: none; }
 .stop-title { font-weight: 700; overflow-wrap: anywhere; }
