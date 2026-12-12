@@ -19,10 +19,11 @@ export const STATUSES = {
   interessa: { label: 'Mi interessa', short: 'Mi interessa', icon: '⭐' },
   non_interessa: { label: 'Non mi interessa (vecchio)', short: 'Non mi interessa', icon: '✕' },   // stato di una volta: ora gli eventi finiti vanno in "Eventi passati"
   passato: { label: 'Evento passato', short: 'Passato', icon: '🕰️' },
-  fatto: { label: 'Fatto / partecipato', short: 'Fatto', icon: '✓' },
+  fatto: { label: 'Fatto / visitato', short: 'Fatto', icon: '✓' },     // vale solo per i luoghi: gli eventi finiti diventano "passato"
 };
 export const STATUS_KEYS = Object.keys(STATUSES);
-export const PICK_STATUS_KEYS = STATUS_KEYS.filter((k) => k !== 'non_interessa');   // il vecchio "non mi interessa" non si sceglie più
+export const EVENT_PICK_STATUSES = ['da_valutare', 'interessa', 'passato'];   // stati che si scelgono per un evento
+export const FILTER_STATUSES = ['da_valutare', 'interessa', 'fatto'];            // filtro "stato" (gli eventi passati non sono né sul calendario né nei filtri)
 export const PAST_STATUSES = ['passato', 'fatto', 'non_interessa'];   // gli eventi con questi stati stanno nel riquadro "Eventi passati"
 // un evento con data è finito quando non ha più nessuna data da oggi in avanti (un evento di oggi finisce da domani)
 export const isEnded = (ev, todayStr) => !!(ev && ev.startDate) && !nextOccurrence(ev, todayStr);
@@ -524,7 +525,7 @@ export function sanitizeDoc(coll, o) {
       ...base,
       title: cap(o.title, 200) || 'Senza titolo',
       category: oneOf(o.category, EVENT_CAT_KEYS, 'attivita'),
-      status: oneOf(o.status, STATUS_KEYS, 'da_valutare'),
+      status: oneOf(o.status === 'fatto' || o.status === 'non_interessa' ? 'passato' : o.status, STATUS_KEYS, 'da_valutare'),   // "fatto" e il vecchio "non mi interessa" → evento passato
       description: cap(o.description, 10000),
       startDate: dateStr(o.startDate),
       startTime: timeStr(o.startTime),

@@ -24,7 +24,7 @@ function loadFilters() {
     const o = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}');
     const f = defaultFilters();
     if (Array.isArray(o.cats)) { f.cats = o.cats.filter((c) => U.CATEGORIES[c]); if (!(o.v >= 2) && !f.cats.includes('luoghi')) f.cats.push('luoghi'); if (!(o.v >= 3) && !f.cats.includes('posti')) f.cats.push('posti'); }   // v2: categoria "Eventi"; v3: categoria "Luoghi" (parcheggi ecc.)
-    if (['all', ...U.STATUS_KEYS].includes(o.status)) f.status = o.status;
+    if (['all', ...U.FILTER_STATUSES].includes(o.status)) f.status = o.status;
     if ([0, 5, 10, 25, 50, 100, 250].includes(o.km)) f.km = o.km;
     return f;
   } catch { return defaultFilters(); }
@@ -88,8 +88,8 @@ async function main() {
     data = {
       allEvents: s.events, allPlaces: s.places, trips: s.trips,
       fEvents: s.events.filter((e) => okCat(e) && okSt(e) && okTrip(e) && okKm(e) && okQ(evText(e))),
-      // Il calendario mostra sempre ogni evento con una data, qualunque sia il suo stato (il filtro "stato" non lo nasconde)
-      calEvents: s.events.filter((e) => okCat(e) && okTrip(e) && okKm(e) && okQ(evText(e))),
+      // Il calendario mostra ogni evento con una data, qualunque sia il filtro "stato", ma NON gli eventi passati (stanno solo nel riquadro "Eventi passati")
+      calEvents: s.events.filter((e) => !U.PAST_STATUSES.includes(e.status) && okCat(e) && okTrip(e) && okKm(e) && okQ(evText(e))),
       fPlaces: s.places.filter((p) => okCat(p) && okStP(p) && okTrip(p) && okKm(p) && okQ(text(p.name, p.address, p.description, p.notes))),
     };
   }
@@ -199,7 +199,7 @@ async function main() {
     row.append(chip(`Filtri${active ? ' •' : ''} ${filters.more ? '▴' : '▾'}`, false, () => { filters.more = !filters.more; renderFilters(); }, 'ghost'));
     filtersHost.append(row);
     if (filters.more) {
-      const st = select([['all', 'Tutti gli stati'], ...U.STATUS_KEYS.filter((k) => k !== 'non_interessa' || filters.status === k).map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`])], filters.status);
+      const st = select([['all', 'Tutti gli stati'], ...U.FILTER_STATUSES.map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`])], filters.status);
       st.addEventListener('change', () => { filters.status = st.value; saveFilters(filters); renderFilters(); refresh(); });
       const km = select([['0', 'Qualsiasi distanza'], ...[5, 10, 25, 50, 100, 250].map((n) => [String(n), `Entro ${n} km da ${W.originLabel()}`])], String(filters.km));
       km.addEventListener('change', () => {

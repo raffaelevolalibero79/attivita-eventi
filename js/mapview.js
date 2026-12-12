@@ -82,6 +82,37 @@ export async function createStopsMap(container) {
   };
 }
 
+// Mini-cartina dentro le schede di modifica: mostra il segnaposto della posizione trovata; toccando un altro punto (o trascinando il segnaposto) la posizione cambia
+export async function createPickMap(container, { lat, lng, home, onPick }) {
+  let L;
+  try { L = await loadLeaflet(); } catch {
+    clear(container).append(el('div', { class: 'map-msg' }, el('p', { text: 'La cartina non si è caricata. Serve la connessione internet.' })));
+    return null;
+  }
+  clear(container);
+  const has = Number.isFinite(lat) && Number.isFinite(lng);
+  const c = has ? [lat, lng] : (home && Number.isFinite(home.lat) ? [home.lat, home.lng] : [45.7, 11.75]);
+  const map = L.map(container, { zoomControl: true, tap: true }).setView(c, has ? 16 : 11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }).addTo(map);
+  let marker = null;
+  const put = (la, ln) => {
+    if (marker) { marker.setLatLng([la, ln]); return; }
+    const box = el('div', { class: 'cat-none' }, el('div', { class: 'pin st-interessa' }, el('span', { text: '📍' })));
+    marker = L.marker([la, ln], { icon: L.divIcon({ className: 'mk', html: box, iconSize: [36, 40], iconAnchor: [18, 38] }), draggable: true, keyboard: false }).addTo(map);
+    marker.on('dragend', () => { const p = marker.getLatLng(); onPick(p.lat, p.lng); });
+  };
+  if (has) put(lat, lng);
+  map.on('click', (e) => { put(e.latlng.lat, e.latlng.lng); onPick(e.latlng.lat, e.latlng.lng); });
+  return {
+    setPos(la, ln, center = true) {
+      if (la == null) { if (marker) { marker.remove(); marker = null; } return; }
+      put(la, ln);
+      if (center) map.setView([la, ln], Math.max(map.getZoom(), 16));
+    },
+    invalidate() { map.invalidateSize(); },
+  };
+}
+
 export async function createMapView(container, { buttonsHost, bannerHost, onOpen, onLongPress, getHome }) {
   let L;
   try { L = await loadLeaflet(); } catch {

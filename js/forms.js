@@ -8,7 +8,7 @@ import * as W from './where.js';
 import { subField } from './subsec.js';
 import { shareButton, sharePacking } from './share.js';
 import { placeFromMaps } from './capture.js';
-import { createStopsMap } from './mapview.js';
+import { createStopsMap, createPickMap } from './mapview.js';
 import { getSettings } from './settings.js';
 
 const catOf = (c) => U.CATEGORIES[c] || U.CATEGORIES.attivita;
@@ -34,7 +34,7 @@ function catPicker(initial, keys = U.EVENT_CAT_KEYS) {
   render();
   return { node: wrap, get value() { return cur; }, set(v) { if (keys.includes(v)) { cur = v; render(); } } };
 }
-const statusSelect = (v) => select(U.STATUS_KEYS.filter((k) => k !== 'non_interessa' || v === k).map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`]), U.STATUSES[v] ? v : 'da_valutare');
+const statusSelect = (v) => select(U.EVENT_PICK_STATUSES.map((k) => [k, `${U.STATUSES[k].icon} ${U.STATUSES[k].label}`]), U.STATUSES[v] ? v : 'da_valutare');
 const tripSelect = (ctx, v) => select([['', 'Nessun viaggio'], ...ctx.data().trips.map((t) => [t.id, t.name])], v || '');
 
 // Blocco "dove si trova": indirizzo + coordinate con 4 modi per impostarle
@@ -45,7 +45,27 @@ function locationBlock(ctx, init, getName, getSheet, onName) {
   const results = el('div', { class: 'menu-list' });
   const changed = () => addr.dispatchEvent(new Event('change', { bubbles: true }));
   const refresh = () => { info.textContent = geo.lat != null ? `📍 Posizione sulla mappa: ${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}` : 'Nessuna posizione sulla mappa ancora.'; };
-  const set = (lat, lng) => { geo = { lat, lng }; refresh(); clear(results); changed(); };
+  // mini-cartina per controllare la posizione trovata: si apre da sola quando la posizione viene trovata (indirizzo, GPS, link) e si può correggere toccando un altro punto
+  const mapBox = el('div', { class: 'pickmap' });
+  const mapWrap = el('div', { class: 'field', hidden: true }, mapBox, el('div', { class: 'hint', text: 'Il segnaposto è la posizione trovata. Se non è giusta, tocca un altro punto della mappa (o trascina il segnaposto).' }));
+  let pm = null, pmStarted = false;
+  const btnShow = el('button', { type: 'button', class: 'btn small', text: '🗺️ Mostra sulla mappa', onclick: () => { if (mapWrap.hidden) showMap(); else hideMap(); } });
+  const onPick = async (la, ln) => {
+    set(la, ln, true);
+    if (!addr.value.trim()) { try { const r = await reverseGeocode(la, ln); if (r) addr.value = r.label; } catch { /* facoltativo */ } }
+  };
+  const showMap = async () => {
+    mapWrap.hidden = false; btnShow.textContent = '🗺️ Nascondi la mappa';
+    if (!pmStarted) { pmStarted = true; pm = await createPickMap(mapBox, { lat: geo.lat, lng: geo.lng, home: ctx.home(), onPick }); }
+    else if (pm) { pm.setPos(geo.lat, geo.lng); pm.invalidate(); }
+    setTimeout(() => { if (pm) pm.invalidate(); try { mapWrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* ignora */ } }, 60);
+  };
+  const hideMap = () => { mapWrap.hidden = true; btnShow.textContent = '🗺️ Mostra sulla mappa'; };
+  const set = (lat, lng, fromMap) => {
+    geo = { lat, lng }; refresh(); clear(results); changed();
+    if (fromMap) { if (pm) pm.setPos(lat, lng, false); }
+    else showMap();
+  };
   const busy = (b, on) => { b.disabled = on; };
 
   const find = async (b, auto) => {
@@ -102,9 +122,9 @@ function locationBlock(ctx, init, getName, getSheet, onName) {
       if (!addr.value.trim()) { try { const r = await reverseGeocode(p.lat, p.lng); if (r) addr.value = r.label; } catch { /* facoltativo */ } }
     }
   } });
-  const btnClear = el('button', { type: 'button', class: 'btn small', text: 'Togli posizione', onclick: () => { geo = { lat: null, lng: null }; refresh(); changed(); } });
+  const btnClear = el('button', { type: 'button', class: 'btn small', text: 'Togli posizione', onclick: () => { geo = { lat: null, lng: null }; refresh(); changed(); if (pm) pm.setPos(null); } });
   refresh();
-  const node = el('div', { class: 'field' }, el('label', { text: 'Indirizzo' }), addr, info, el('div', { class: 'seg' }, btnFind, btnGps, btnPick, btnClear), mapsRow, results);
+  const node = el('div', { class: 'field' }, el('label', { text: 'Indirizzo' }), addr, info, el('div', { class: 'seg' }, btnFind, btnGps, btnPick, btnShow, btnClear), mapWrap, mapsRow, results);
   return { node, addr, get geo() { return geo; }, set, autoFind: () => find(btnFind, true) };
 }
 
@@ -324,7 +344,7 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
 //   SCHEDE DI DETTAGLIO
 // ============================================================
 function statusChips(current, onPick) {
-  return el('div', { class: 'seg' }, U.STATUS_KEYS.filter((k) => k !== 'non_interessa' || current === k).map((k) => chip(`${U.STATUSES[k].icon} ${U.STATUSES[k].label}`, current === k, () => onPick(k), `st-${k}`)));
+  return el('div', { class: 'seg' }, U.EVENT_PICK_STATUSES.map((k) => chip(`${U.STATUSES[k].icon} ${U.STATUSES[k].label}`, current === k, () => onPick(k), `st-${k}`)));
 }
 const kv = (rows) => el('dl', { class: 'kv' }, rows.filter((r) => r && r[1]).flatMap(([k, v]) => [el('dt', { text: k }), el('dd', null, v)]));
 

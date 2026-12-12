@@ -3,9 +3,17 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.18.0';
+export const APP_VERSION = '1.19.0';
 export const APP_DATE = '2026-12-05';
 export const CHANGELOG = [
+  { v: '1.19.0', d: '2026-12-12', items: [
+    'Dove c\'è una posizione (luoghi, eventi, tappe dei viaggi) ora c\'è il pulsante "🗺️ Mostra sulla mappa": una piccola cartina dentro la scheda con il segnaposto della posizione trovata. Si apre da sola quando la posizione viene trovata da indirizzo, GPS o link.',
+    'Se la posizione è sbagliata la correggi direttamente lì: tocca un altro punto della cartina (o trascina il segnaposto) e la posizione cambia.',
+  ] },
+  { v: '1.18.1', d: '2026-12-12', items: [
+    'Tolto "Fatto / partecipato" dagli eventi: i vecchi eventi "fatti" o "non mi interessa" diventano "Evento passato".',
+    'Un evento segnato "Evento passato" sta solo nel riquadro "Eventi passati": sparisce dal calendario e da "Prossimi eventi". (Per i luoghi resta "Fatto / visitato".)',
+  ] },
   { v: '1.18.0', d: '2026-12-12', items: [
     'Il riquadro "Non mi interessa" ora è "🕰️ Eventi passati" (i più recenti per primi).',
     'Quando apri l\'app, se un evento di "Prossimi eventi" è finito, l\'app ti chiede per ognuno se mandarlo in "Eventi passati" o cancellarlo (oppure "Più tardi"). Si riconoscono anche gli eventi ricorrenti arrivati alla loro ultima data.',
