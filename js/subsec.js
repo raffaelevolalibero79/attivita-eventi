@@ -6,7 +6,7 @@ import { el, clear, openSheet, toast, confirmDialog, field } from './ui.js';
 import { cleanIcon, DEFAULT_SUB_ICON } from './util.js';
 
 // Icone proposte per le sottosezioni (si può scrivere anche un emoji a piacere)
-export const SUB_ICONS = ['🍕', '🍝', '🍔', '🍦', '☕', '🍷', '🍺', '🥩', '🐟', '🥗', '🍰', '🍇', '⛷️', '🎿', '⛄', '🏔️', '🥾', '🚶', '🚴', '🧗', '🏊', '♨️', '🌊', '🏖️', '🌳', '🏞️', '🎡', '🎢', '🎪', '🎭', '🎵', '🏰', '⛪', '🏛️', '🛍️', '🛒', '🏡', '🐴', '🐄', '🛶', '⛳', '🎣', '🅿️', '⛽', '🚻', '🏥', '🧸', '👶'];
+export const SUB_ICONS = ['🍕', '🍝', '🍔', '🍦', '☕', '🍷', '🍺', '🥩', '🐟', '🥗', '🍰', '🍇', '⛷️', '🎿', '⛄', '🏔️', '🥾', '🚶', '🚴', '🧗', '🏊', '🧖', '♨️', '🛁', '🌊', '🏖️', '🌳', '🏞️', '🎡', '🎢', '🎪', '🎭', '🎵', '🏰', '⛪', '🏛️', '🛍️', '🛒', '🏡', '🐴', '🐄', '🛶', '⛳', '🎣', '🅿️', '⛽', '🚻', '🏥', '🧸', '👶'];
 const subIconOfList = (list) => { for (const e of list) { const i = cleanIcon(docOf(e).subIcon); if (i) return i; } return ''; };
 
 export const cleanSub = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 40);

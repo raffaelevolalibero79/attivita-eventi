@@ -3,9 +3,12 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.21.0';
+export const APP_VERSION = '1.21.1';
 export const APP_DATE = '2026-12-27';
 export const CHANGELOG = [
+  { v: '1.21.1', d: '2026-12-27', items: [
+    'Nuove icone per le sottosezioni delle terme/relax: 🧖 (persona nel vapore) e 🛁 (vasca), accanto a ♨️.',
+  ] },
   { v: '1.21.0', d: '2026-12-27', items: [
     'Icona delle sottosezioni: dal tasto ⋯ di una sottosezione si sceglie un\'icona (elenco di emoji o ne scrivi una tu). Si vede nel riquadro al posto della cartella.',
     'Sulla mappa: se la sottosezione ha l\'icona predefinita il segnaposto mostra l\'icona della sezione (Attività, Mangiare…); se l\'hai cambiata mostra quella scelta. L\'icona si sincronizza tra i due telefoni.',
