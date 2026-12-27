@@ -3,9 +3,13 @@
 //   • secondo numero = funzione nuova o cambiata in modo visibile
 //   • terzo numero  = piccola correzione
 // Il numero va tenuto uguale anche in sw.js (lo controlla il test automatico).
-export const APP_VERSION = '1.20.1';
+export const APP_VERSION = '1.21.0';
 export const APP_DATE = '2026-12-27';
 export const CHANGELOG = [
+  { v: '1.21.0', d: '2026-12-27', items: [
+    'Icona delle sottosezioni: dal tasto ⋯ di una sottosezione si sceglie un\'icona (elenco di emoji o ne scrivi una tu). Si vede nel riquadro al posto della cartella.',
+    'Sulla mappa: se la sottosezione ha l\'icona predefinita il segnaposto mostra l\'icona della sezione (Attività, Mangiare…); se l\'hai cambiata mostra quella scelta. L\'icona si sincronizza tra i due telefoni.',
+  ] },
   { v: '1.20.1', d: '2026-12-27', items: [
     'Ripristino da backup più sicuro: l\'app aspetta che tutti i dati siano scritti sul telefono prima di dire "fatto".',
     'La descrizione / le note si vedono ora in tutti gli elenchi: anche nei viaggi (note del viaggio sotto il nome). Nelle altre sezioni (Prossimi eventi, Da valutare, Attività, Da vedere, Mangiare, Luoghi, Eventi passati, calendario e sottosezioni) c\'era già dalla 1.20.0.',

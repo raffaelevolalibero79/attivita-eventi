@@ -162,12 +162,14 @@ async function main() {
     ctx.data();
     const t = U.localToday();
     const items = [];
-    for (const p of data.fPlaces) if (Number.isFinite(p.lat)) items.push({ kind: 'place', id: p.id, lat: p.lat, lng: p.lng, category: p.category, status: U.placeState(p), title: p.name, subtitle: p.address || 'Luogo' });
+    const allSubs = [...data.allPlaces, ...data.allEvents];
+    const iconOf = (d) => d.subIcon || U.subIconLookup(allSubs, d.category, d.sub);   // icona della sottosezione (se cambiata), altrimenti vale quella della sezione
+    for (const p of data.fPlaces) if (Number.isFinite(p.lat)) items.push({ kind: 'place', id: p.id, lat: p.lat, lng: p.lng, category: p.category, status: U.placeState(p), title: p.name, subtitle: p.address || 'Luogo', icon: iconOf(p) });
     for (const e of data.fEvents) {
       if (!Number.isFinite(e.lat)) continue;
       const n = e.startDate ? U.nextOccurrence(e, t) : null;
       const when = n ? U.formatRangeIt(n.date, n.endDate !== n.date ? n.endDate : '') + (e.startTime ? ' · ' + e.startTime : '') : (e.startDate ? 'Evento passato' : 'Data da definire');
-      items.push({ kind: 'event', id: e.id, date: n ? n.date : '', lat: e.lat, lng: e.lng, category: e.category, status: e.status, title: e.title, subtitle: `Evento · ${when}` });
+      items.push({ kind: 'event', id: e.id, date: n ? n.date : '', lat: e.lat, lng: e.lng, category: e.category, status: e.status, title: e.title, subtitle: `Evento · ${when}`, icon: iconOf(e) });
     }
     return items;
   }

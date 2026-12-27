@@ -271,7 +271,7 @@ export function openEventForm(ctx, draft = {}, { isNew = true, thumb = null, not
       title: title.value, category: cat.value, status: status.value, description: desc.value, notes: notes.value,
       startDate: sDate.value, startTime: allDay.checked ? '' : sTime.value, endDate: eDate.value, endTime: allDay.checked ? '' : eTime.value, allDay: allDay.checked,
       rec: rec.get(), venue: venue.value, address: loc.addr.value, lat: loc.geo.lat, lng: loc.geo.lng,
-      link: link.value, price: price.value, organizer: organizer.value, contacts: contacts.value, tripId: trip.value, sub: subF.value,
+      link: link.value, price: price.value, organizer: organizer.value, contacts: contacts.value, tripId: trip.value, sub: subF.value, subIcon: U.subIconLookup(ctx.data().allEvents, cat.value, subF.value),
       source: draft.source || 'manuale', hasThumb: !!state.thumb || !!draft.hasThumb,
     });
     ctx.store.put('events', doc);
@@ -322,7 +322,7 @@ export function openPlaceForm(ctx, draft = {}, { isNew = true, thumb = null, not
     const doc = U.sanitizeDoc('places', {
       ...(isNew ? {} : draft), id: draft.id, createdAt: draft.createdAt,
       name: name.value, category: cat.value, status: status.value, description: desc.value, notes: notes.value, address: loc.addr.value,
-      lat: loc.geo.lat, lng: loc.geo.lng, link: link.value, phone: phone.value, hours: hours.value, price: price.value, rating: +rating.value, tripId: trip.value, sub: subF.value,
+      lat: loc.geo.lat, lng: loc.geo.lng, link: link.value, phone: phone.value, hours: hours.value, price: price.value, rating: +rating.value, tripId: trip.value, sub: subF.value, subIcon: U.subIconLookup(ctx.data().allPlaces, cat.value, subF.value),
     });
     ctx.store.put('places', doc);
     dirty = false; sh.forceClose();

@@ -3,6 +3,11 @@
 // tra i due telefoni e non serve nessun cambio alle regole del database.
 // Una sottosezione esiste finché contiene almeno un elemento; si crea, si rinomina o si elimina da qui.
 import { el, clear, openSheet, toast, confirmDialog, field } from './ui.js';
+import { cleanIcon, DEFAULT_SUB_ICON } from './util.js';
+
+// Icone proposte per le sottosezioni (si può scrivere anche un emoji a piacere)
+export const SUB_ICONS = ['🍕', '🍝', '🍔', '🍦', '☕', '🍷', '🍺', '🥩', '🐟', '🥗', '🍰', '🍇', '⛷️', '🎿', '⛄', '🏔️', '🥾', '🚶', '🚴', '🧗', '🏊', '♨️', '🌊', '🏖️', '🌳', '🏞️', '🎡', '🎢', '🎪', '🎭', '🎵', '🏰', '⛪', '🏛️', '🛍️', '🛒', '🏡', '🐴', '🐄', '🛶', '⛳', '🎣', '🅿️', '⛽', '🚻', '🏥', '🧸', '👶'];
+const subIconOfList = (list) => { for (const e of list) { const i = cleanIcon(docOf(e).subIcon); if (i) return i; } return ''; };
 
 export const cleanSub = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 40);
 const docOf = (e) => e.ev || e;
@@ -36,6 +41,16 @@ export function openSubEditor({ store, entries, name = '', onDone = () => {} }) 
   const all = uniqueDocs(entries);
   const existing = new Set(subNames(all.map(docOf)));
   const nameIn = el('input', { type: 'text', value: name, maxlength: '40', placeholder: 'es. Pizzerie', autocomplete: 'off', 'aria-label': 'Nome della sottosezione' });
+  let icon = isNew ? '' : subIconOfList(all.filter((e) => subOf(e) === name));
+  const prev = el('span', { class: 'subicon-prev', style: { fontSize: '30px', lineHeight: 1 } });
+  const iconIn = el('input', { type: 'text', maxlength: '8', placeholder: 'o scrivi un emoji', autocomplete: 'off', 'aria-label': 'Icona della sottosezione (emoji)', style: { width: '9em', textAlign: 'center' } });
+  const showIcon = () => { prev.textContent = icon || DEFAULT_SUB_ICON; iconIn.value = icon; };
+  const setIcon = (v) => { icon = cleanIcon(v); showIcon(); };
+  iconIn.addEventListener('input', () => { icon = cleanIcon(iconIn.value); prev.textContent = icon || DEFAULT_SUB_ICON; });
+  const grid = el('div', { class: 'subicons', style: { display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '6px 0' } },
+    el('button', { type: 'button', class: 'btn small', text: `${DEFAULT_SUB_ICON} Predefinita`, onclick: () => setIcon('') }),
+    ...SUB_ICONS.map((i) => el('button', { type: 'button', class: 'btn small iconpick', text: i, 'aria-label': `Icona ${i}`, style: { fontSize: '22px', minWidth: '44px' }, onclick: () => setIcon(i) })));
+  showIcon();
   const boxes = all.map((e) => {
     const cb = el('input', { type: 'checkbox', checked: !isNew && subOf(e) === name, style: { width: '22px', height: '22px', minHeight: 0, flex: 'none' } });
     const cur = subOf(e);
@@ -44,6 +59,8 @@ export function openSubEditor({ store, entries, name = '', onDone = () => {} }) 
   });
   const body = [
     field('Nome della sottosezione', nameIn),
+    el('div', { class: 'field' }, el('div', { class: 'lbl', text: 'Icona (si vede nel riquadro e sulla mappa)' }), el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, prev, iconIn), grid,
+      el('div', { class: 'hint', text: 'Se lasci quella predefinita, sulla mappa si vede l\'icona del riquadro (Attività, Mangiare…); se la cambi, sulla mappa si vede quella che scegli.' })),
     el('div', { class: 'lbl', text: isNew ? 'Quali elementi metti dentro?' : 'Elementi dentro questa sottosezione' }),
     all.length ? el('div', { class: 'subpicks' }, ...boxes.map((b) => b.row)) : el('div', { class: 'empty', text: 'Non ci sono ancora elementi in questo riquadro: aggiungine uno con ＋ e poi crea la sottosezione.' }),
     el('div', { class: 'hint', text: 'Gli elementi spuntati vanno nella sottosezione; quelli senza spunta restano fuori. Per spostare un elemento in un\'altra sottosezione basta spuntarlo qui.' }),
@@ -58,14 +75,15 @@ export function openSubEditor({ store, entries, name = '', onDone = () => {} }) 
       const d = docOf(b.e);
       const was = subOf(b.e);
       const will = b.cb.checked ? nn : (was === name && !isNew ? '' : was);
-      if (will !== was) store.put(collOf(b.e), { ...d, sub: will });
+      const dIcon = cleanIcon(d.subIcon);
+      if (will !== was || (b.cb.checked && dIcon !== icon)) store.put(collOf(b.e), { ...d, sub: will, subIcon: b.cb.checked ? icon : (will === was ? dIcon : '') });
     }
     sh.forceClose(); toast(isNew ? `Sottosezione "${nn}" creata` : 'Sottosezione aggiornata'); onDone();
   };
   const footer = [el('button', { type: 'button', class: 'btn primary', text: 'Salva', onclick: save })];
   if (!isNew) footer.unshift(el('button', { type: 'button', class: 'btn danger', text: 'Elimina sottosezione', onclick: async () => {
     if (!(await confirmDialog(`Eliminare la sottosezione "${name}"? Gli elementi non si cancellano: tornano nell'elenco normale.`, { ok: 'Elimina sottosezione', danger: true }))) return;
-    for (const b of boxes) if (subOf(b.e) === name) store.put(collOf(b.e), { ...docOf(b.e), sub: '' });
+    for (const b of boxes) if (subOf(b.e) === name) store.put(collOf(b.e), { ...docOf(b.e), sub: '', subIcon: '' });
     sh.forceClose(); toast('Sottosezione eliminata'); onDone();
   } }));
   sh = openSheet({ title: isNew ? 'Nuova sottosezione' : `Sottosezione "${name}"`, body, footer });
@@ -87,7 +105,7 @@ export function renderWithSubs({ secId, entries, renderEntry, store, emptyNode }
     const menu = el('button', { type: 'button', class: 'icon-btn subtools-btn', 'aria-label': `Modifica la sottosezione ${name}`, text: '⋯',
       onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); openSubEditor({ store, entries, name }); } });
     const d = el('details', { class: 'subsec', dataset: { sub: name } },
-      el('summary', null, el('span', { class: 'subname', text: `📁 ${name}` }), el('span', { class: 'badge', text: String(uniqueDocs(list).length) }), menu),
+      el('summary', null, el('span', { class: 'subname', text: `${subIconOfList(list) || DEFAULT_SUB_ICON} ${name}` }), el('span', { class: 'badge', text: String(uniqueDocs(list).length) }), menu),
       el('div', { class: 'subbody' }, ...list.map(renderEntry)));
     d.open = !closed.has(key);
     d.addEventListener('toggle', () => { d.open ? closed.delete(key) : closed.add(key); writeClosed(closed); });

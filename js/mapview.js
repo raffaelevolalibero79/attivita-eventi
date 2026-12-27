@@ -43,7 +43,7 @@ const stKey = (s) => (STATUSES[s] || s === 'attivo' ? s : 'da_valutare');
 
 function pinElement(item) {
   const c = catKey(item.category), s = stKey(item.status);
-  const box = el('div', { class: `cat-${c}` }, el('div', { class: `pin st-${s}` }, el('span', { text: s === 'fatto' ? '✓' : CATEGORIES[c].icon })));
+  const box = el('div', { class: `cat-${c}` }, el('div', { class: `pin st-${s}` }, el('span', { text: s === 'fatto' ? '✓' : (item.icon || CATEGORIES[c].icon) })));
   return box;
 }
 
@@ -139,7 +139,7 @@ export async function createMapView(container, { buttonsHost, bannerHost, onOpen
         const icon = L.divIcon({ className: 'mk', html: pinElement(it), iconSize: [36, 40], iconAnchor: [18, 38], popupAnchor: [0, -34] });
         const m = L.marker([it.lat, it.lng], { icon, title: it.title, keyboard: true, riseOnHover: true });
         const pop = el('div', null,
-          el('div', { class: 'pop-title', text: `${CATEGORIES[catKey(it.category)].icon} ${it.title}` }),
+          el('div', { class: 'pop-title', text: `${it.icon || CATEGORIES[catKey(it.category)].icon} ${it.title}` }),
           el('div', { text: it.subtitle || '' }),
           el('button', { class: 'pop-btn', text: 'Apri scheda', onclick: () => { map.closePopup(); onOpen(it); } }),
           el('button', { class: 'pop-btn alt', text: '📤 Condividi / Naviga', onclick: () => openShareSheet({ name: it.title, address: it.subtitle, lat: it.lat, lng: it.lng }) }));

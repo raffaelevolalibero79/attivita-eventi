@@ -492,6 +492,18 @@ function geo(o) {
   return { lat, lng };
 }
 
+// Icona di una sottosezione (un emoji scelto dall'utente): niente spazi né simboli di markup, massimo 8 caratteri; vuota = predefinita
+export const cleanIcon = (v) => String(v == null ? '' : v).replace(/[\s<>&"'`]/g, '').slice(0, 8);
+export const DEFAULT_SUB_ICON = '📁';
+const subKey = (d) => `${d.category}|${String(d.sub || '').toLowerCase()}`;
+// Icona scelta per la sottosezione "sub" della categoria "category": la prima trovata tra gli elementi (vuota = predefinita)
+export function subIconLookup(docs, category, sub) {
+  const k = `${category}|${String(sub || '').toLowerCase()}`;
+  if (!sub) return '';
+  for (const d of docs) if (d.subIcon && subKey(d) === k) return cleanIcon(d.subIcon);
+  return '';
+}
+
 export function sanitizeDoc(coll, o) {
   o = o && typeof o === 'object' ? o : {};
   const base = {
@@ -517,6 +529,7 @@ export function sanitizeDoc(coll, o) {
       notes: cap(o.notes, 4000),
       tripId: cap(o.tripId, 40),
       sub: cap(String(o.sub == null ? '' : o.sub).replace(/\s+/g, ' ').trim(), 40),
+      subIcon: cleanIcon(o.subIcon),
       hasThumb: !!o.hasThumb,
     };
   }
@@ -543,6 +556,7 @@ export function sanitizeDoc(coll, o) {
       notes: cap(o.notes, 4000),
       tripId: cap(o.tripId, 40),
       sub: cap(String(o.sub == null ? '' : o.sub).replace(/\s+/g, ' ').trim(), 40),
+      subIcon: cleanIcon(o.subIcon),
       source: oneOf(o.source, ['manuale', 'foto', 'testo', 'link', 'condivisione'], 'manuale'),
       hasThumb: !!o.hasThumb,
     };
