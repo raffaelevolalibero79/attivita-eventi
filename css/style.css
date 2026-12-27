@@ -115,6 +115,7 @@ details.sec .empty, details.sec > .sec-body > .hint { color: var(--sec-text); }
 .row .main { padding: 10px 0; text-align: left; background: none; border: 0; min-width: 0; }
 .row .title { font-weight: 600; overflow-wrap: anywhere; }
 .row .meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.row .desc { font-size: 13.5px; margin: 3px 0 4px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }   /* la descrizione compare anche negli elenchi (max 3 righe: tutta si vede aprendo la scheda) */
 .row .acts { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 6px 8px 6px 0; }
 .row .acts button { background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-width: 42px; height: 38px; font-size: 16px; }
 .row.st-interessa { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--card2)); }
