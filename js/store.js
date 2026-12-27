@@ -76,7 +76,10 @@ class LocalStore extends Base {
     const list = this.state[coll].filter((x) => x.id !== d.id);
     list.push(d);
     this.state[coll] = list;
-    idbReq(this.db, coll, 'readwrite', (s) => s.put(d)).catch(console.error);
+    const w = idbReq(this.db, coll, 'readwrite', (s) => s.put(d));
+    w.catch(console.error);
+    (this._writes || (this._writes = new Set())).add(w);
+    w.finally(() => this._writes.delete(w)).catch(() => {});
     this._notify();
     return d;
   }
@@ -98,6 +101,8 @@ class LocalStore extends Base {
     const { docs, thumbs } = this._parseImport(json);
     for (const c of COLLS) for (const d of docs[c]) this.put(c, d);
     for (const [id, img] of Object.entries(thumbs)) await this.putThumb(id, img);
+    // aspetta che tutto sia scritto sul telefono (così un ricaricamento subito dopo non perde dati)
+    await Promise.allSettled([...(this._writes || [])]);
     return COLLS.reduce((n, c) => n + docs[c].length, 0);
   }
 }

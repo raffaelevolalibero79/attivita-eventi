@@ -42,7 +42,7 @@ export function eventRow(occ, { onOpen, onStatus, onDelete, isNew }) {
   return el('div', { class: `row cat-${U.CATEGORIES[ev.category] ? ev.category : 'attivita'} st-${sk(ev.status)}` },
     el('div', { class: 'stripe' }),
     el('button', { type: 'button', class: 'main', onclick: () => onOpen(ev, occ.date) },
-      el('div', { class: 'title', text: ev.title }), el('div', { class: 'meta', text: when }), where ? el('div', { class: 'meta', text: where }) : null, el('div', null, tags)),
+      el('div', { class: 'title', text: ev.title }), el('div', { class: 'meta', text: when }), where ? el('div', { class: 'meta', text: where }) : null, ev.description ? el('div', { class: 'desc', text: ev.description }) : null, el('div', null, tags)),
     quickActs(ev, (st) => onStatus('events', ev, st), onDelete));
 }
 
@@ -58,7 +58,7 @@ export function placeRow(p, { onOpen, onStatus, home, isNew }) {
   return el('div', { class: `row cat-${U.CATEGORIES[p.category] ? p.category : 'attivita'} st-${ps}` },
     el('div', { class: 'stripe' }),
     el('button', { type: 'button', class: 'main', onclick: () => onOpen(p) },
-      el('div', { class: 'title', text: p.name }), p.address ? el('div', { class: 'meta', text: p.address }) : null, el('div', null, tags)),
+      el('div', { class: 'title', text: p.name }), p.address ? el('div', { class: 'meta', text: p.address }) : null, p.description ? el('div', { class: 'desc', text: p.description }) : null, el('div', null, tags)),
     el('div'));
 }
 
@@ -161,7 +161,8 @@ export function createSections(host, ctx) {
       out.push(el('div', { class: 'row cat-vedere' }, el('div', { class: 'stripe' }),
         el('button', { type: 'button', class: 'main', onclick: () => ctx.openTrip(t) },
           el('div', { class: 'title', text: t.name }),
-          el('div', { class: 'meta', text: [U.formatRangeIt(t.startDate, t.endDate), `${n} luoghi/eventi`].filter(Boolean).join(' · ') })),
+          el('div', { class: 'meta', text: [U.formatRangeIt(t.startDate, t.endDate), `${n} luoghi/eventi`].filter(Boolean).join(' · ') }),
+          t.notes ? el('div', { class: 'desc', text: t.notes }) : null),
         el('div')));
     }
     return out;
